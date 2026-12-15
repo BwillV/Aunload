@@ -342,6 +342,11 @@ public class CopyTextHelper {
      * cambiar de orden se recicla la misma lista (solo se reordena en memoria)
      * en vez de recorrer otra vez el árbol de accesibilidad.
      */
+    // v5.33 — Modo Inventario, un solo escáner: la lista capturada se "congela"
+    // para que al reabrir el overlay NO se vuelva a leer la pantalla (así no se
+    // borra lo ya marcado). El botón "Nueva lectura" la limpia y la recaptura.
+    private static java.util.ArrayList<String> ubicacionesCongeladas = null;
+
     private static void abrirListaUbicaciones(final Context context,
                                                final WindowManager wm,
                                                final boolean ascending) {
@@ -352,13 +357,27 @@ public class CopyTextHelper {
                     Toast.LENGTH_LONG).show();
             return;
         }
+        // v5.33 — Inventario: si ya hay una lista congelada, reutilizarla sin
+        // releer la pantalla (lectura desactivada; no se borra nada marcado).
+        if (AppMode.isInventario(context)
+                && ubicacionesCongeladas != null && !ubicacionesCongeladas.isEmpty()) {
+            abrirListaUbicaciones(context, wm, ascending,
+                    new java.util.ArrayList<>(ubicacionesCongeladas), null);
+            return;
+        }
         // Recolección con scroll: desplaza la lista del WMS para capturar TODAS
         // las ubicaciones cuando hay más de las que caben en pantalla. El
         // resultado se abre al terminar (callback en el hilo UI).
         Toast.makeText(context,
                 context.getString(R.string.copy_buscando), Toast.LENGTH_SHORT).show();
-        svc.collectAllLocationsScrolling(result ->
-                abrirListaUbicaciones(context, wm, ascending, result, null));
+        svc.collectAllLocationsScrolling(result -> {
+            // v5.33 — Inventario: congelar la lista recién capturada.
+            if (AppMode.isInventario(context)
+                    && result != null && !result.isEmpty()) {
+                ubicacionesCongeladas = new java.util.ArrayList<>(result);
+            }
+            abrirListaUbicaciones(context, wm, ascending, result, null);
+        });
     }
 
     /**
@@ -374,6 +393,9 @@ public class CopyTextHelper {
         // Conjunto de ubicaciones marcadas (se conserva entre reordenamientos).
         final java.util.Set<String> seleccionadas =
                 (checked != null) ? checked : new java.util.HashSet<>();
+        // v5.33 — true mientras el updater marca checks por el estado de Firebase,
+        // para no republicar en bucle lo que ya es automático.
+        final boolean[] marcadoAuto = {false};
         // v5.11 — Modo Inventario: el que busca ve marcarse solo las ubicaciones
         // que el compañero ya recogió (vienen del equipo por Firebase).
         final boolean inventario = AppMode.isInventario(context);
@@ -483,6 +505,9 @@ public class CopyTextHelper {
                 total = svcInfo.findTotalQtyOnScreen();
             }
         } catch (Throwable ignored) { }
+        // v5.33 — copias finales para publicar la recogida al marcar manualmente.
+        final String skuManual = sku;
+        final String totalManual = total;
         TextView infoSku = crearTexto(context,
                 context.getString(R.string.copy_articulo)
                         + ((sku != null && !sku.isEmpty())
@@ -568,6 +593,15 @@ public class CopyTextHelper {
             check.setOnCheckedChangeListener((btn, isChecked) -> {
                 if (isChecked) seleccionadas.add(ubicacion);
                 else seleccionadas.remove(ubicacion);
+                // v5.33 — marcado MANUAL en Inventario = se guarda igual que una
+                // recogida detectada automáticamente (Firebase) y el updater
+                // avanza la "Siguiente ubicación". Se ignora cuando el cambio lo
+                // hace el propio updater (marcadoAuto) para no republicar en bucle.
+                if (isChecked && inventario && fmInv != null && !marcadoAuto[0]) {
+                    try {
+                        fmInv.publicarRecogida(ubicacion, skuManual, totalManual);
+                    } catch (Throwable ignored) { }
+                }
             });
             fila.addView(check);
 
@@ -591,6 +625,21 @@ public class CopyTextHelper {
             if (fmInv != null) { try { fmInv.setRecogidasObserver(null); } catch (Throwable ignored) { } }
             removerOverlay(wm, root);
         };
+
+        // v5.33 — Inventario: "Nueva lectura" descarta la lista congelada y
+        // vuelve a leer la pantalla con scroll (único modo de re-leer, porque la
+        // lectura queda desactivada para no borrar lo marcado).
+        if (inventario) {
+            Button btnNueva = crearBoton(context,
+                    context.getString(R.string.pt_nueva_lectura), COLOR_INDIGO);
+            btnNueva.setOnClickListener(v -> {
+                ubicacionesCongeladas = null;
+                cerrar.run();
+                abrirListaUbicaciones(context, wm, ascending);
+            });
+            root.addView(btnNueva);
+            addSpacer(context, root, 8);
+        }
 
         // Botón Cerrar.
         Button btnCerrar = crearBoton(context, "✕\u00A0" + context.getString(R.string.btn_cerrar), COLOR_GRAY);
@@ -619,13 +668,16 @@ public class CopyTextHelper {
                     java.util.Set<String> recogidas = fmInv.getRecogidas();
                     // 1) Marcar los checks de lo ya recogido y saber si falta algo.
                     boolean todas = true;
-                    for (String u : ubicaciones) {
-                        boolean done = recogidas.contains(u);
-                        android.widget.CheckBox cb = checksPorUb.get(u);
-                        if (cb != null && cb.isChecked() != done) cb.setChecked(done);
-                        if (done) seleccionadas.add(u);
-                        else todas = false;
-                    }
+                    marcadoAuto[0] = true;
+                    try {
+                        for (String u : ubicaciones) {
+                            boolean done = recogidas.contains(u);
+                            android.widget.CheckBox cb = checksPorUb.get(u);
+                            if (cb != null && cb.isChecked() != done) cb.setChecked(done);
+                            if (done) seleccionadas.add(u);
+                            else todas = false;
+                        }
+                    } finally { marcadoAuto[0] = false; }
 
                     // 2) "Siguiente ubicación": la primera SIN recoger DESPUÉS de
                     //    la última recogida, siguiendo el orden activo (menor o
