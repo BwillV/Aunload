@@ -115,6 +115,10 @@ public final class PickTrackerStore {
     public static void ensurePending(Context c, String taskId) {
         if (c == null || taskId == null || taskId.trim().isEmpty()) return;
         try {
+            // v5.32 — Si la lectura es de un día anterior, expírala antes de
+            // añadir: así la primera tarea de HOY empieza una lectura nueva en
+            // vez de sumarse al plan viejo.
+            expireReadingIfStale(c);
             String id = taskId.trim();
             Map<String, String[]> byId = readPending(c);
             if (byId.containsKey(id)) return;
@@ -372,6 +376,44 @@ public final class PickTrackerStore {
                 cal.get(java.util.Calendar.DAY_OF_MONTH));
     }
 
+    private static String dayOf(long millis) {
+        java.util.Calendar cal = java.util.Calendar.getInstance();
+        cal.setTimeInMillis(millis);
+        return String.format(Locale.ROOT, "%04d-%02d-%02d",
+                cal.get(java.util.Calendar.YEAR),
+                cal.get(java.util.Calendar.MONTH) + 1,
+                cal.get(java.util.Calendar.DAY_OF_MONTH));
+    }
+
+    /**
+     * v5.32 — La LECTURA de la Pick Task List caduca al cambiar de día. Si la
+     * lectura actual (KEY_READING_TS) empezó un día anterior, se limpia el plan
+     * (tareas pendientes, ubicaciones de detalle, SLP y checks) para no arrastrar
+     * a HOY un plan viejo. Esto corrige el caso reportado (Wilson, 15-dic): por
+     * la mañana, sin haber picado nada, "Total inventory/locations" mostraba el
+     * total asignado de AYER (74/76), y al abrir la primera tarea de hoy esta se
+     * SUMABA a ese total viejo en vez de empezar de cero.
+     *
+     * IMPORTANTE: NO toca las estadísticas (día/acumulado/ayer): esas tienen su
+     * propio ciclo en rolloverDayIfNeeded(). Solo expira el plan de lectura.
+     */
+    private static void expireReadingIfStale(Context c) {
+        try {
+            SharedPreferences p = prefs(c);
+            long ts = p.getLong(KEY_READING_TS, 0L);
+            if (ts <= 0L) return;
+            if (!today().equals(dayOf(ts))) {
+                p.edit()
+                        .remove(KEY_PENDING)
+                        .remove(KEY_TASK_LOCS)
+                        .remove(KEY_TASK_LP)
+                        .remove(KEY_DONE)
+                        .remove(KEY_READING_TS)
+                        .apply();
+            }
+        } catch (Throwable ignored) { }
+    }
+
     /** Estadísticas del día de hoy (0 si ya es otro día). */
     public static Stats getStatsToday(Context c) {
         Stats s = new Stats();
@@ -509,6 +551,9 @@ public final class PickTrackerStore {
     public static void savePendingCards(Context c, List<PickTrackerParser.ListCard> cards) {
         if (c == null || cards == null || cards.isEmpty()) return;
         try {
+            // v5.32 — Expira la lectura del día anterior antes de fusionar, para
+            // que el detector automático de un día nuevo empiece de cero.
+            expireReadingIfStale(c);
             Map<String, String[]> byId = readPending(c); // id -> {shipment, zone, dnCount, cardLocsCSV}
             for (PickTrackerParser.ListCard card : cards) {
                 if (card == null || card.id == null || card.id.isEmpty()) continue;
@@ -548,6 +593,7 @@ public final class PickTrackerStore {
     public static List<PickTrackerAdvisor.TaskInfo> getPendingTasks(Context c) {
         List<PickTrackerAdvisor.TaskInfo> out = new ArrayList<>();
         try {
+            expireReadingIfStale(c); // v5.32 — no mostrar el plan de ayer hoy
             Map<String, String[]> byId = readPending(c);
             Map<String, List<String>> detail = readTaskLocs(c);
             for (Map.Entry<String, String[]> e : byId.entrySet()) {
@@ -589,7 +635,7 @@ public final class PickTrackerStore {
     }
 
     public static boolean hasReading(Context c) {
-        try { return !readPending(c).isEmpty(); }
+        try { expireReadingIfStale(c); return !readPending(c).isEmpty(); }
         catch (Throwable t) { return false; }
     }
 

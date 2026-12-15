@@ -10,8 +10,8 @@ android {
         applicationId "com.demoaccesibilidad.capture"
         minSdk 26
         targetSdk 28
-        versionCode 61
-        versionName "5.31"
+        versionCode 62
+        versionName "5.32"
     }
 
     buildTypes {
