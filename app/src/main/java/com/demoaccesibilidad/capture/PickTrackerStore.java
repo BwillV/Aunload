@@ -97,6 +97,32 @@ public final class PickTrackerStore {
                     .putLong(KEY_CUR_START_TS, System.currentTimeMillis())
                     .putInt(KEY_CUR_EA, 0)
                     .apply();
+            // v5.31 — Si esta tarea no estaba en la "Pick Task List" (la pantalla
+            // principal no llegó a leerla: tras ~10 órdenes el WMS no las muestra
+            // todas), se da de alta sola al entrar al detalle, para que aparezca
+            // en el plan con la(s) ubicación(es) que se vayan capturando.
+            ensurePending(c, taskId);
+        } catch (Throwable ignored) { }
+    }
+
+    /**
+     * v5.31 — Da de alta una tarea vista en el DETALLE que NO estaba en la
+     * "Pick Task List" (p. ej. la lista no llegó a leerse completa). Inserta una
+     * entrada mínima; las ubicaciones las aporta noteLocation() y el nº de
+     * artículos lo completa updateProgress() con el total de Skus del detalle.
+     * NUNCA sobrescribe una tarjeta ya leída de la lista.
+     */
+    public static void ensurePending(Context c, String taskId) {
+        if (c == null || taskId == null || taskId.trim().isEmpty()) return;
+        try {
+            String id = taskId.trim();
+            Map<String, String[]> byId = readPending(c);
+            if (byId.containsKey(id)) return;
+            byId.put(id, new String[]{ "", "", "0", "" });
+            writePending(c, byId);
+            if (prefs(c).getLong(KEY_READING_TS, 0L) <= 0L) {
+                prefs(c).edit().putLong(KEY_READING_TS, System.currentTimeMillis()).apply();
+            }
         } catch (Throwable ignored) { }
     }
 
@@ -238,6 +264,24 @@ public final class PickTrackerStore {
             int prev = prefs(c).getInt(KEY_CUR_EA, 0);
             if (eaDone > prev) {
                 prefs(c).edit().putInt(KEY_CUR_EA, eaDone).apply();
+            }
+            // v5.31 — Si la tarea se compuso desde el detalle (no se leyó en la
+            // lista, dn=0), estimar su nº de artículos con el total de Skus del
+            // detalle para que el agrupado por capacidad (20) la trate según su
+            // tamaño real. NUNCA pisa el conteo de DN de una tarjeta ya leída de
+            // la lista (dn>0), que es la fuente autoritativa.
+            if (skusTotal > 0) {
+                Map<String, String[]> byId = readPending(c);
+                String[] f = byId.get(task);
+                if (f != null) {
+                    int dn = 0;
+                    try { dn = Integer.parseInt(f[2]); } catch (Throwable ignored) { }
+                    if (dn <= 0) {
+                        f[2] = String.valueOf(skusTotal);
+                        byId.put(task, f);
+                        writePending(c, byId);
+                    }
+                }
             }
         } catch (Throwable ignored) { }
     }
