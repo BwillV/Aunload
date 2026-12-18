@@ -98,6 +98,43 @@
   .pal-cant{font-size:12px; color:var(--texto2); font-weight:700; flex-shrink:0; min-width:34px; text-align:right;}
   .pal-hora{font-size:10.5px; color:var(--gris); flex-shrink:0; min-width:40px; text-align:right;}
 
+  /* Banner del container actual (total + por persona) */
+  .banner-actual{
+    background:linear-gradient(135deg,#1b5e20,#2e7d32); color:#fff;
+    border-radius:16px; padding:13px 15px; margin-bottom:14px;
+    box-shadow:0 3px 14px rgba(27,94,32,.28);
+  }
+  .ba-top{display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;}
+  .ba-tit{font-size:14px; font-weight:800; display:flex; align-items:center; gap:6px;}
+  .ba-total{font-size:15px; font-weight:800; background:rgba(255,255,255,.22); padding:5px 13px; border-radius:20px; white-space:nowrap;}
+  .ba-sub{font-size:11px; opacity:.9; font-weight:700; margin:8px 0 6px 0; text-transform:uppercase; letter-spacing:.4px;}
+  .ba-personas{display:flex; gap:7px; flex-wrap:wrap;}
+  .ba-persona{
+    display:inline-flex; align-items:center; gap:6px; background:rgba(255,255,255,.16);
+    padding:5px 11px; border-radius:20px; font-size:12.5px; font-weight:700;
+  }
+  .ba-persona b{font-weight:800; font-size:13.5px;}
+  .ba-dot{width:10px; height:10px; border-radius:50%; flex-shrink:0; border:1.5px solid rgba(255,255,255,.7);}
+
+  /* Dispositivos (en línea / en el grupo) */
+  .disp-card{background:var(--tarjeta); border-radius:14px; margin-bottom:14px; padding:12px 14px; box-shadow:0 1px 6px rgba(0,0,0,.07); border:1px solid var(--borde);}
+  .disp-head{display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:10px;}
+  .disp-tit{font-size:13px; font-weight:800; color:var(--texto); display:flex; align-items:center; gap:6px;}
+  .disp-cont{font-size:11.5px; font-weight:700; color:var(--verde); background:var(--verde-claro); padding:3px 10px; border-radius:20px;}
+  .disp-grid{display:flex; gap:8px; flex-wrap:wrap;}
+  .disp-item{
+    display:inline-flex; align-items:center; gap:8px; background:var(--gris-claro);
+    padding:6px 11px 6px 9px; border-radius:22px; font-size:13px; font-weight:700; color:var(--texto);
+    border:1px solid var(--borde);
+  }
+  .disp-item.on{background:#eafaef; border-color:#b6e6c3;}
+  .disp-dot{width:9px; height:9px; border-radius:50%; background:#b0bec5; flex-shrink:0;}
+  .disp-item.on .disp-dot{background:#2e7d32; box-shadow:0 0 6px #66bb6a;}
+  .disp-nom{max-width:120px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+  .disp-visto{font-size:10.5px; font-weight:600; color:var(--texto2);}
+  .disp-item.on .disp-visto{color:var(--verde);}
+  .disp-eq{font-size:9.5px; font-weight:800; color:#fff; background:var(--azul2); padding:1px 6px; border-radius:10px; text-transform:uppercase;}
+
   .sin-cont{text-align:center; padding:48px 20px; color:var(--texto2);}
   .sin-cont .emoji{font-size:46px; display:block; margin-bottom:12px;}
   .sin-cont b{color:var(--texto);}
@@ -131,6 +168,50 @@
     border-radius:16px; font-size:12px; font-weight:800; cursor:pointer;
   }
   .tb-lang .lang-btn.activo{background:#fff; color:var(--azul); opacity:1;}
+
+  /* ====== Responsive: se adapta a todos los tamaños ====== */
+  /* Móviles pequeños (iPhone SE, etc.) */
+  @media (max-width:360px){
+    header{padding-left:12px; padding-right:12px;}
+    .res-num{font-size:18px;}
+    .res-lbl{font-size:9px;}
+    .resumen{gap:6px;}
+    .toolbar{gap:6px;}
+    .btn-mini{padding:6px 10px; font-size:11px;}
+    .tb-grupo{padding:4px 8px;}
+    main{padding:12px 10px 60px 10px;}
+    .disp-nom{max-width:90px;}
+    .ba-total{font-size:13.5px;}
+  }
+  /* Teléfonos grandes / phablets */
+  @media (min-width:430px){
+    .res-num{font-size:22px;}
+    .h-tit{font-size:19px;}
+  }
+  /* Tablets y escritorio: centrar y ensanchar, containers en 2 columnas */
+  @media (min-width:760px){
+    header{padding:18px 24px 16px 24px; padding-top:calc(18px + env(safe-area-inset-top));}
+    .h-fila, .resumen, .toolbar{max-width:860px; margin-left:auto; margin-right:auto;}
+    .resumen{gap:12px;}
+    .res-num{font-size:26px;}
+    .res-lbl{font-size:11px;}
+    main{max-width:880px; padding:18px 18px 70px 18px;}
+    .lista-grid{display:grid; grid-template-columns:1fr 1fr; gap:12px; align-items:start;}
+    .lista-grid .cont-card{margin-bottom:0;}
+    .banner-actual, .disp-card{grid-column:1 / -1;}
+    .ba-tit{font-size:15px;} .ba-total{font-size:16px;}
+  }
+  /* Escritorio ancho: 3 columnas de containers */
+  @media (min-width:1200px){
+    header .h-fila, header .resumen, header .toolbar{max-width:1120px;}
+    main{max-width:1160px;}
+    .lista-grid{grid-template-columns:1fr 1fr 1fr;}
+  }
+  /* Modo horizontal en móvil: compacta el header */
+  @media (max-height:460px) and (orientation:landscape){
+    .resumen{margin-top:8px;} .toolbar{margin-top:8px;}
+    .res-num{font-size:18px;}
+  }
 </style>
 </head>
 <body>
@@ -190,7 +271,9 @@
 </header>
 
 <main id="main" style="display:none;">
-  <div id="lista"></div>
+  <div id="dispBar"></div>
+  <div id="bannerActual"></div>
+  <div id="lista" class="lista-grid"></div>
   <div class="actualizado" id="actualizado"></div>
 </main>
 
@@ -221,6 +304,8 @@ let porPersona = localStorage.getItem('pt_por_persona') === '1';
 let soloHoy = localStorage.getItem('pt_solo_hoy') !== '0';   // por defecto: hoy
 let abiertos = {};                // containers expandidos (clave única -> true)
 let lang = localStorage.getItem('pt_lang') || 'es';
+const ONLINE_MS = 10*60*1000;     // actividad < 10 min = "en línea"
+let tickTimer = null;             // refresco periódico (estado en línea / "hace Xm")
 
 // ====================== Idiomas (ES / EN / ZH) ======================
 const I18N = {
@@ -238,7 +323,10 @@ const I18N = {
     sinpallets:"Sin pallets todavía.", sinnombre:"(sin nombre)", subic:"s/ubic",
     nohoy:"No hay containers <b>hoy</b> para ", noconts:"No hay containers para ",
     revisa:"<br><br>Revisa el código de equipo o cambia a <b>Todos</b>.",
-    actualizado:"Actualizado ", toast_codigo:"Escribe un código de equipo"
+    actualizado:"Actualizado ", toast_codigo:"Escribe un código de equipo",
+    ba_tit:"Trabajando ahora:", disp_tit:"Dispositivos", disp_online:"en línea",
+    sin_disp:"Sin dispositivos con actividad hoy.", ahora:"ahora",
+    hace_min:"hace %m", hace_hora:"hace %h"
   },
   en:{
     lg_sub:"Team containers in real time",
@@ -254,7 +342,10 @@ const I18N = {
     sinpallets:"No pallets yet.", sinnombre:"(no name)", subic:"no loc",
     nohoy:"No containers <b>today</b> for ", noconts:"No containers for ",
     revisa:"<br><br>Check the team code or switch to <b>All</b>.",
-    actualizado:"Updated ", toast_codigo:"Enter a team code"
+    actualizado:"Updated ", toast_codigo:"Enter a team code",
+    ba_tit:"Working now:", disp_tit:"Devices", disp_online:"online",
+    sin_disp:"No devices with activity today.", ahora:"now",
+    hace_min:"%m ago", hace_hora:"%h ago"
   },
   zh:{
     lg_sub:"实时查看团队容器",
@@ -270,7 +361,10 @@ const I18N = {
     sinpallets:"暂无托盘。", sinnombre:"（无名称）", subic:"无库位",
     nohoy:"<b>今天</b>没有容器，团队 ", noconts:"没有容器，团队 ",
     revisa:"<br><br>请检查团队代码或切换到 <b>全部</b>。",
-    actualizado:"更新于 ", toast_codigo:"请输入团队代码"
+    actualizado:"更新于 ", toast_codigo:"请输入团队代码",
+    ba_tit:"正在处理：", disp_tit:"设备", disp_online:"在线",
+    sin_disp:"今天没有设备活动。", ahora:"刚刚",
+    hace_min:"%m 前", hace_hora:"%h 前"
   }
 };
 function t(k){ return (I18N[lang]&&I18N[lang][k]!=null)? I18N[lang][k] : I18N.es[k]; }
@@ -328,6 +422,29 @@ function horaDe(ts){
   if(!ts) return '';
   const d=new Date(ts);
   return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
+}
+// id contenedorActual "2026-12-19#1" -> fecha "2026-12-19"
+function fechaActualId(id){
+  if(!id) return null;
+  const i=String(id).indexOf('#');
+  return i>0? String(id).substring(0,i) : String(id);
+}
+// Día de trabajo activo: fecha del container actual de cualquier equipo;
+// si no hay, fecha del container más reciente; si no, hoy del dispositivo.
+// (Así "Hoy" no depende del reloj del iPhone y nunca sale vacío.)
+function diaTrabajo(){
+  let best=null;
+  Object.keys(actuales).forEach(tk=>{ const f=fechaActualId(actuales[tk]); if(f&&(!best||f>best)) best=f; });
+  if(best) return best;
+  Object.keys(datos).forEach(tk=>{ Object.keys(datos[tk].containers||{}).forEach(ck=>{ const f=parseContainer(ck).fecha; if(f&&(!best||f>best)) best=f; }); });
+  return best || hoyISO();
+}
+function haceTexto(ms){
+  const diff=Date.now()-ms;
+  if(diff<60000) return t('ahora');
+  const min=Math.floor(diff/60000);
+  if(min<60) return t('hace_min').replace('%m', min+'m');
+  return t('hace_hora').replace('%h', Math.floor(min/60)+'h');
 }
 function fechaBonita(iso){
   const p=iso.split('-'); if(p.length!==3) return iso;
@@ -388,7 +505,7 @@ function conectar(){
 // ====================== Render ======================
 function render(){
   const cont=document.getElementById('lista');
-  const hoy=hoyISO();
+  const hoy=diaTrabajo();
 
   // reunir todos los containers de todos los equipos
   let tarjetas=[];
@@ -418,7 +535,36 @@ function render(){
   // resumen
   document.getElementById('resConts').textContent=totalConts;
   document.getElementById('resPallets').textContent=totalPallets;
-  document.getElementById('resActual').textContent=actualTxt;
+
+  // ===== Container actual + dispositivos (día de trabajo activo) =====
+  let activa=null;
+  const devMap={};   // deviceName -> {last, count, team}
+  Object.keys(datos).forEach(teamKey=>{
+    const eq=datos[teamKey];
+    const idActual=actuales[teamKey];
+    const keyActual=idActual? sanitizeKey(idActual):null;
+    Object.keys(eq.containers||{}).forEach(ckey=>{
+      const info=parseContainer(ckey);
+      if(info.fecha!==hoy) return;                 // solo el día de trabajo activo
+      const palletsObj=(eq.containers[ckey]||{}).pallets||{};
+      Object.keys(palletsObj).forEach(k=>{
+        const p=palletsObj[k]; if(!p) return;
+        const nom=(p.deviceName&&String(p.deviceName).trim())||t('sinnombre');
+        const ts=p.timestamp||0;
+        if(!devMap[nom]) devMap[nom]={last:ts,count:0,team:eq.codigo};
+        devMap[nom].count++;
+        if(ts>devMap[nom].last) devMap[nom].last=ts;
+      });
+      if(keyActual===ckey){
+        activa={teamKey, codigo:eq.codigo, numero:info.numero, fecha:info.fecha,
+                pallets:Object.keys(palletsObj).map(k=>palletsObj[k]).filter(Boolean)};
+      }
+    });
+  });
+  // ACTUAL refleja el container activo real (aunque el filtro lo oculte)
+  document.getElementById('resActual').textContent = activa? ('#'+activa.numero) : actualTxt;
+  document.getElementById('dispBar').innerHTML = barraDispositivos(devMap);
+  document.getElementById('bannerActual').innerHTML = bannerActual(activa);
 
   // orden de las tarjetas: actual primero, luego por fecha+número desc (más reciente arriba)
   tarjetas.sort((a,b)=>{
@@ -510,6 +656,57 @@ function filaPallet(p){
 function escapar(s){ return String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
 function sello(){ document.getElementById('actualizado').textContent=t('actualizado')+new Date().toLocaleTimeString(); }
 
+// Banner del container actual: total de pallets + desglose por persona
+function bannerActual(a){
+  if(!a) return '';
+  const grupos={};
+  a.pallets.forEach(p=>{ const n=(p.deviceName&&String(p.deviceName).trim())||t('sinnombre'); grupos[n]=(grupos[n]||0)+1; });
+  const nombres=Object.keys(grupos).sort((x,y)=>grupos[y]-grupos[x]);
+  const chips = nombres.length
+    ? nombres.map(n=>'<span class="ba-persona"><span class="ba-dot" style="background:'+colorPersona(n)+'"></span>'+escapar(n)+' <b>'+grupos[n]+'</b></span>').join('')
+    : '<span class="ba-persona">'+t('sinpallets')+'</span>';
+  return '<div class="banner-actual">'
+    +'<div class="ba-top">'
+    +  '<span class="ba-tit">🟢 '+t('ba_tit')+' '+t('container')+' '+a.numero+' · '+escapar(a.codigo)+'</span>'
+    +  '<span class="ba-total">'+a.pallets.length+' '+t('pallets_lbl')+'</span>'
+    +'</div>'
+    +'<div class="ba-sub">'+t('porpersona')+'</div>'
+    +'<div class="ba-personas">'+chips+'</div>'
+    +'</div>';
+}
+
+// Panel de dispositivos: en línea (actividad < 10 min) + en el grupo (día de trabajo)
+function barraDispositivos(devMap){
+  const nombres=Object.keys(devMap);
+  if(nombres.length===0) return '';
+  const varios = Object.keys(datos).length>1;
+  nombres.sort((a,b)=>{
+    const oa=(Date.now()-devMap[a].last)<ONLINE_MS?0:1;
+    const ob=(Date.now()-devMap[b].last)<ONLINE_MS?0:1;
+    if(oa!==ob) return oa-ob;
+    return devMap[b].last-devMap[a].last;
+  });
+  let online=0;
+  const items=nombres.map(n=>{
+    const d=devMap[n];
+    const on=(Date.now()-d.last)<ONLINE_MS;
+    if(on) online++;
+    return '<span class="disp-item'+(on?' on':'')+'">'
+      +'<span class="disp-dot"></span>'
+      +(varios?'<span class="disp-eq">'+escapar(d.team)+'</span>':'')
+      +'<span class="disp-nom">'+escapar(n)+'</span>'
+      +'<span class="disp-visto">'+(on? t('disp_online') : haceTexto(d.last))+'</span>'
+      +'</span>';
+  }).join('');
+  return '<div class="disp-card">'
+    +'<div class="disp-head">'
+    +  '<span class="disp-tit">📟 '+t('disp_tit')+'</span>'
+    +  '<span class="disp-cont">'+online+' '+t('disp_online')+' · '+nombres.length+'</span>'
+    +'</div>'
+    +'<div class="disp-grid">'+items+'</div>'
+    +'</div>';
+}
+
 // ====================== Controles ======================
 function entrar(){
   const raw=document.getElementById('inpCodigo').value.trim();
@@ -522,6 +719,8 @@ function entrar(){
   document.getElementById('subEquipos').textContent=t('equipo')+codigos.join(', ').toUpperCase();
   aplicarUI();
   conectar();
+  if(tickTimer) clearInterval(tickTimer);
+  tickTimer=setInterval(()=>{ if(document.getElementById('main').style.display!=='none') render(); }, 30000);
 }
 function aplicarUI(){
   document.getElementById('selOrden').value=orden;
