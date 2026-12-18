@@ -117,6 +117,20 @@
   .btn:active{opacity:.85;}
   .toast{position:fixed; bottom:24px; left:50%; transform:translateX(-50%); background:#263238; color:#fff; padding:12px 20px; border-radius:30px; font-size:13px; font-weight:600; z-index:200; opacity:0; transition:opacity .25s; pointer-events:none; box-shadow:0 4px 20px rgba(0,0,0,.3);}
   .toast.show{opacity:1;}
+
+  /* idioma */
+  .lang-login{display:flex; gap:8px; justify-content:center; margin-top:16px;}
+  .lang-login .lang-btn{
+    flex:1; padding:9px 0; border:2px solid var(--borde); background:#fff; color:var(--texto2);
+    border-radius:10px; font-size:13px; font-weight:800; cursor:pointer;
+  }
+  .lang-login .lang-btn.activo{border-color:var(--azul); background:var(--azul); color:#fff;}
+  .tb-lang{display:flex; gap:4px; background:rgba(255,255,255,.14); padding:4px; border-radius:20px;}
+  .tb-lang .lang-btn{
+    border:none; background:transparent; color:#fff; opacity:.7; padding:4px 9px;
+    border-radius:16px; font-size:12px; font-weight:800; cursor:pointer;
+  }
+  .tb-lang .lang-btn.activo{background:#fff; color:var(--azul); opacity:1;}
 </style>
 </head>
 <body>
@@ -126,10 +140,15 @@
   <div class="login-card">
     <div class="login-logo">PT</div>
     <h1>PalletTracker · Panel</h1>
-    <p>Containers del equipo en tiempo real</p>
+    <p id="lgSub">Containers del equipo en tiempo real</p>
     <input id="inpCodigo" type="text" placeholder="CÓDIGO DE EQUIPO" autocomplete="off">
-    <p class="login-hint">Puedes poner varios separados por coma (ej. <b>INV, A1</b>)</p>
+    <p class="login-hint" id="lgHint">Puedes poner varios separados por coma (ej. <b>INV, A1</b>)</p>
     <button class="btn" id="btnEntrar">Ver containers</button>
+    <div class="lang-login">
+      <button class="lang-btn" data-lang="es">ES</button>
+      <button class="lang-btn" data-lang="en">EN</button>
+      <button class="lang-btn" data-lang="zh">中文</button>
+    </div>
   </div>
 </div>
 
@@ -143,14 +162,14 @@
   </div>
 
   <div class="resumen">
-    <div class="res-item"><div class="res-num" id="resConts">0</div><div class="res-lbl">Containers</div></div>
-    <div class="res-item"><div class="res-num" id="resPallets">0</div><div class="res-lbl">Pallets</div></div>
-    <div class="res-item"><div class="res-num" id="resActual">—</div><div class="res-lbl">Actual</div></div>
+    <div class="res-item"><div class="res-num" id="resConts">0</div><div class="res-lbl" id="lblConts">Containers</div></div>
+    <div class="res-item"><div class="res-num" id="resPallets">0</div><div class="res-lbl" id="lblPallets">Pallets</div></div>
+    <div class="res-item"><div class="res-num" id="resActual">—</div><div class="res-lbl" id="lblActual">Actual</div></div>
   </div>
 
   <div class="toolbar">
     <div class="tb-grupo">
-      <label>Ordenar</label>
+      <label id="lblOrdenar">Ordenar</label>
       <select id="selOrden">
         <option value="entrada">Entrada</option>
         <option value="sku">SKU</option>
@@ -158,10 +177,15 @@
         <option value="ubic">Ubicación</option>
       </select>
     </div>
-    <div class="switch" id="swPersona"><span>Por persona</span><span class="track"><span class="knob"></span></span></div>
+    <div class="switch" id="swPersona"><span id="lblPersona">Por persona</span><span class="track"><span class="knob"></span></span></div>
     <button class="btn-mini activo" id="btnHoy">Hoy</button>
     <button class="btn-mini" id="btnTodos">Todos</button>
     <button class="btn-mini" id="btnCambiar">Cambiar código</button>
+    <div class="tb-lang">
+      <button class="lang-btn" data-lang="es">ES</button>
+      <button class="lang-btn" data-lang="en">EN</button>
+      <button class="lang-btn" data-lang="zh">中文</button>
+    </div>
   </div>
 </header>
 
@@ -196,6 +220,95 @@ let orden = localStorage.getItem('pt_orden') || 'entrada';
 let porPersona = localStorage.getItem('pt_por_persona') === '1';
 let soloHoy = localStorage.getItem('pt_solo_hoy') !== '0';   // por defecto: hoy
 let abiertos = {};                // containers expandidos (clave única -> true)
+let lang = localStorage.getItem('pt_lang') || 'es';
+
+// ====================== Idiomas (ES / EN / ZH) ======================
+const I18N = {
+  es:{
+    lg_sub:"Containers del equipo en tiempo real",
+    codigo_ph:"CÓDIGO DE EQUIPO",
+    codigo_hint:'Puedes poner varios separados por coma (ej. <b>INV, A1</b>)',
+    ver:"Ver containers",
+    equipo:"Equipo: ",
+    conectando:"Conectando…", envivo:"En vivo", sinconexion:"Sin conexión",
+    containers:"Containers", pallets:"Pallets", actual:"Actual",
+    ordenar:"Ordenar", ord_entrada:"Entrada", ord_sku:"SKU", ord_ilp:"ILP", ord_ubic:"Ubicación",
+    porpersona:"Por persona", hoy:"Hoy", todos:"Todos", cambiar:"Cambiar código",
+    container:"Container", pallets_lbl:"pallets", actual_suf:" · actual",
+    sinpallets:"Sin pallets todavía.", sinnombre:"(sin nombre)", subic:"s/ubic",
+    nohoy:"No hay containers <b>hoy</b> para ", noconts:"No hay containers para ",
+    revisa:"<br><br>Revisa el código de equipo o cambia a <b>Todos</b>.",
+    actualizado:"Actualizado ", toast_codigo:"Escribe un código de equipo"
+  },
+  en:{
+    lg_sub:"Team containers in real time",
+    codigo_ph:"TEAM CODE",
+    codigo_hint:'You can enter several separated by comma (e.g. <b>INV, A1</b>)',
+    ver:"View containers",
+    equipo:"Team: ",
+    conectando:"Connecting…", envivo:"Live", sinconexion:"Offline",
+    containers:"Containers", pallets:"Pallets", actual:"Current",
+    ordenar:"Sort", ord_entrada:"Entry", ord_sku:"SKU", ord_ilp:"ILP", ord_ubic:"Location",
+    porpersona:"By person", hoy:"Today", todos:"All", cambiar:"Change code",
+    container:"Container", pallets_lbl:"pallets", actual_suf:" · current",
+    sinpallets:"No pallets yet.", sinnombre:"(no name)", subic:"no loc",
+    nohoy:"No containers <b>today</b> for ", noconts:"No containers for ",
+    revisa:"<br><br>Check the team code or switch to <b>All</b>.",
+    actualizado:"Updated ", toast_codigo:"Enter a team code"
+  },
+  zh:{
+    lg_sub:"实时查看团队容器",
+    codigo_ph:"团队代码",
+    codigo_hint:'可用逗号分隔输入多个（例如 <b>INV, A1</b>）',
+    ver:"查看容器",
+    equipo:"团队：",
+    conectando:"连接中…", envivo:"实时", sinconexion:"离线",
+    containers:"容器", pallets:"托盘", actual:"当前",
+    ordenar:"排序", ord_entrada:"录入顺序", ord_sku:"SKU", ord_ilp:"ILP", ord_ubic:"库位",
+    porpersona:"按人员", hoy:"今天", todos:"全部", cambiar:"更改代码",
+    container:"容器", pallets_lbl:"托盘", actual_suf:" · 当前",
+    sinpallets:"暂无托盘。", sinnombre:"（无名称）", subic:"无库位",
+    nohoy:"<b>今天</b>没有容器，团队 ", noconts:"没有容器，团队 ",
+    revisa:"<br><br>请检查团队代码或切换到 <b>全部</b>。",
+    actualizado:"更新于 ", toast_codigo:"请输入团队代码"
+  }
+};
+function t(k){ return (I18N[lang]&&I18N[lang][k]!=null)? I18N[lang][k] : I18N.es[k]; }
+
+function aplicarIdioma(){
+  document.documentElement.lang = (lang==='zh'?'zh-CN':lang);
+  // login
+  document.getElementById('lgSub').textContent = t('lg_sub');
+  document.getElementById('inpCodigo').setAttribute('placeholder', t('codigo_ph'));
+  document.getElementById('lgHint').innerHTML = t('codigo_hint');
+  document.getElementById('btnEntrar').textContent = t('ver');
+  // header
+  document.getElementById('lblConts').textContent = t('containers');
+  document.getElementById('lblPallets').textContent = t('pallets');
+  document.getElementById('lblActual').textContent = t('actual');
+  document.getElementById('lblOrdenar').textContent = t('ordenar');
+  const so=document.getElementById('selOrden');
+  so.options[0].textContent=t('ord_entrada'); so.options[1].textContent=t('ord_sku');
+  so.options[2].textContent=t('ord_ilp');     so.options[3].textContent=t('ord_ubic');
+  document.getElementById('lblPersona').textContent = t('porpersona');
+  document.getElementById('btnHoy').textContent = t('hoy');
+  document.getElementById('btnTodos').textContent = t('todos');
+  document.getElementById('btnCambiar').textContent = t('cambiar');
+  if(codigos.length) document.getElementById('subEquipos').textContent = t('equipo')+codigos.join(', ').toUpperCase();
+  // estado de conexión (si ya está marcado)
+  const pt=document.getElementById('punto');
+  if(pt.classList.contains('on')) document.getElementById('txtEstado').textContent=t('envivo');
+  else if(pt.classList.contains('off')) document.getElementById('txtEstado').textContent=t('sinconexion');
+  else document.getElementById('txtEstado').textContent=t('conectando');
+  // botones de idioma
+  document.querySelectorAll('.lang-btn').forEach(b=>b.classList.toggle('activo', b.getAttribute('data-lang')===lang));
+}
+function cambiarIdioma(l){
+  if(!I18N[l]) return;
+  lang=l; localStorage.setItem('pt_lang',l);
+  aplicarIdioma();
+  if(document.getElementById('main').style.display!=='none') render();
+}
 
 // ====================== Utilidades ======================
 function sanitizeKey(k){ return (k==null?'unknown':String(k)).replace(/[.#$\[\]/]/g,'_'); }
@@ -268,7 +381,7 @@ function conectar(){
   db.ref('.info/connected').on('value', s=>{
     const on=!!s.val();
     document.getElementById('punto').className='punto '+(on?'on':'off');
-    document.getElementById('txtEstado').textContent= on?'En vivo':'Sin conexión';
+    document.getElementById('txtEstado').textContent= on?t('envivo'):t('sinconexion');
   });
 }
 
@@ -316,29 +429,29 @@ function render(){
 
   if(tarjetas.length===0){
     cont.innerHTML='<div class="sin-cont"><span class="emoji">📦</span>'
-      +(soloHoy?'No hay containers <b>hoy</b> para '+codigos.join(', ').toUpperCase()+'.':'No hay containers para '+codigos.join(', ').toUpperCase()+'.')
-      +'<br><br>Revisa el código de equipo o cambia a <b>Todos</b>.</div>';
+      +(soloHoy? t('nohoy')+codigos.join(', ').toUpperCase()+'.' : t('noconts')+codigos.join(', ').toUpperCase()+'.')
+      +t('revisa')+'</div>';
     sello();
     return;
   }
 
   const variosEquipos = Object.keys(datos).length>1;
   let html='';
-  tarjetas.forEach(t=>{
-    const uid=t.teamKey+'|'+t.ckey;
-    const abierto = abiertos[uid] || t.esActual;             // el actual se abre por defecto
+  tarjetas.forEach(tt=>{
+    const uid=tt.teamKey+'|'+tt.ckey;
+    const abierto = abiertos[uid] || tt.esActual;             // el actual se abre por defecto
     html+='<div class="cont-card'+(abierto?' abierto':'')+'" data-uid="'+uid+'">';
-    html+= '<div class="cont-head'+(t.esActual?' actual':'')+'" data-toggle="'+uid+'">';
+    html+= '<div class="cont-head'+(tt.esActual?' actual':'')+'" data-toggle="'+uid+'">';
     html+=  '<div class="cont-info">';
-    html+=   '<div class="cont-num">Container '+t.numero+'</div>';
+    html+=   '<div class="cont-num">'+t('container')+' '+tt.numero+'</div>';
     html+=   '<div class="cont-meta">'
-             +'<span class="chip-eq'+(t.esActual?' chip-actual':'')+'">'+escapar(t.codigo)+'</span> '
-             +fechaBonita(t.fecha)+(t.esActual?' · actual':'')+'</div>';
+             +'<span class="chip-eq'+(tt.esActual?' chip-actual':'')+'">'+escapar(tt.codigo)+'</span> '
+             +fechaBonita(tt.fecha)+(tt.esActual? t('actual_suf') :'')+'</div>';
     html+=  '</div>';
-    html+=  '<span class="cont-badge">'+t.pallets.length+' pallets</span>';
+    html+=  '<span class="cont-badge">'+tt.pallets.length+' '+t('pallets_lbl')+'</span>';
     html+=  '<span class="flecha">›</span>';
     html+= '</div>';
-    html+= '<div class="cont-body">'+cuerpoContainer(t)+'</div>';
+    html+= '<div class="cont-body">'+cuerpoContainer(tt)+'</div>';
     html+='</div>';
   });
   cont.innerHTML=html;
@@ -355,13 +468,13 @@ function render(){
   sello();
 }
 
-function cuerpoContainer(t){
-  if(t.pallets.length===0) return '<div class="pal-fila" style="color:var(--texto2)">Sin pallets todavía.</div>';
+function cuerpoContainer(tt){
+  if(tt.pallets.length===0) return '<div class="pal-fila" style="color:var(--texto2)">'+t('sinpallets')+'</div>';
   if(porPersona){
     // agrupar por deviceName
     const grupos={};
-    t.pallets.forEach(p=>{
-      const nom=(p.deviceName&&String(p.deviceName).trim())||'(sin nombre)';
+    tt.pallets.forEach(p=>{
+      const nom=(p.deviceName&&String(p.deviceName).trim())||t('sinnombre');
       (grupos[nom]=grupos[nom]||[]).push(p);
     });
     // personas ordenadas por nombre
@@ -377,7 +490,7 @@ function cuerpoContainer(t){
     });
     return out;
   }
-  return ordenar(t.pallets).map(filaPallet).join('');
+  return ordenar(tt.pallets).map(filaPallet).join('');
 }
 
 function filaPallet(p){
@@ -388,25 +501,25 @@ function filaPallet(p){
     +  '<div class="pal-ilp">'+escapar(p.palletCode||'—')+'</div>'
     +  (p.sku?'<div class="pal-sku">'+escapar(p.sku)+'</div>':'')
     +'</div>'
-    +(ubic?'<span class="ubic">'+escapar(ubic)+'</span>':'<span class="ubic vacia">s/ubic</span>')
+    +(ubic?'<span class="ubic">'+escapar(ubic)+'</span>':'<span class="ubic vacia">'+t('subic')+'</span>')
     +(cant?'<span class="pal-cant">'+escapar(cant)+'</span>':'')
     +'<span class="pal-hora">'+horaDe(p.timestamp)+'</span>'
     +'</div>';
 }
 
 function escapar(s){ return String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
-function sello(){ document.getElementById('actualizado').textContent='Actualizado '+new Date().toLocaleTimeString(); }
+function sello(){ document.getElementById('actualizado').textContent=t('actualizado')+new Date().toLocaleTimeString(); }
 
 // ====================== Controles ======================
 function entrar(){
   const raw=document.getElementById('inpCodigo').value.trim();
-  if(!raw){ toast('Escribe un código de equipo'); return; }
+  if(!raw){ toast(t('toast_codigo')); return; }
   codigos=raw.split(',').map(s=>s.trim()).filter(Boolean);
   localStorage.setItem('pt_codigos', codigos.join(','));
   document.getElementById('login').classList.add('oculto');
   document.getElementById('cab').style.display='block';
   document.getElementById('main').style.display='block';
-  document.getElementById('subEquipos').textContent='Equipo: '+codigos.join(', ').toUpperCase();
+  document.getElementById('subEquipos').textContent=t('equipo')+codigos.join(', ').toUpperCase();
   aplicarUI();
   conectar();
 }
@@ -431,9 +544,13 @@ document.getElementById('btnCambiar').addEventListener('click',()=>{
   document.getElementById('inpCodigo').value=codigos.join(', ');
   document.getElementById('inpCodigo').focus();
 });
+document.querySelectorAll('.lang-btn').forEach(b=>{
+  b.addEventListener('click',()=>cambiarIdioma(b.getAttribute('data-lang')));
+});
 
 // ====================== Arranque ======================
 (function init(){
+  aplicarIdioma();
   const guardado=localStorage.getItem('pt_codigos');
   if(guardado){
     document.getElementById('inpCodigo').value=guardado;
