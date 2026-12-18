@@ -1,0 +1,565 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="PalletTracker Panel">
+<meta name="theme-color" content="#0d47a1">
+<title>PalletTracker · Panel</title>
+<style>
+  :root{
+    --azul:#0d47a1; --azul2:#1565c0; --verde:#2e7d32; --verde-claro:#e8f5e9;
+    --rojo:#c62828; --naranja:#ef6c00; --gris:#607d8b; --gris-claro:#eceff1;
+    --fondo:#f4f6f8; --tarjeta:#ffffff; --texto:#1a2027; --texto2:#5f6b76;
+    --borde:#e0e6ea;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{margin:0; padding:0;}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+    background:var(--fondo); color:var(--texto);
+    padding-bottom:env(safe-area-inset-bottom);
+  }
+  header{
+    position:sticky; top:0; z-index:50;
+    background:linear-gradient(135deg,var(--azul),var(--azul2));
+    color:#fff; padding:14px 16px 12px 16px;
+    padding-top:calc(14px + env(safe-area-inset-top));
+    box-shadow:0 2px 10px rgba(0,0,0,.15);
+  }
+  .h-fila{display:flex; align-items:center; justify-content:space-between; gap:10px;}
+  .h-tit{font-size:18px; font-weight:700; display:flex; align-items:center; gap:8px;}
+  .h-tit .logo{
+    background:#fff; color:var(--azul); width:30px; height:30px; border-radius:8px;
+    display:flex; align-items:center; justify-content:center; font-weight:800; font-size:12px;
+  }
+  .h-sub{font-size:12px; opacity:.9; margin-top:2px;}
+  .estado{
+    display:flex; align-items:center; gap:6px; font-size:12px; font-weight:600;
+    background:rgba(255,255,255,.18); padding:5px 10px; border-radius:20px; white-space:nowrap;
+  }
+  .punto{width:9px; height:9px; border-radius:50%; background:#9e9e9e;}
+  .punto.on{background:#69f0ae; box-shadow:0 0 8px #69f0ae;}
+  .punto.off{background:#ff5252;}
+  .resumen{display:flex; gap:8px; margin-top:12px;}
+  .res-item{flex:1; background:rgba(255,255,255,.14); border-radius:12px; padding:8px 6px; text-align:center;}
+  .res-num{font-size:20px; font-weight:800; line-height:1;}
+  .res-lbl{font-size:10px; opacity:.85; margin-top:3px; text-transform:uppercase; letter-spacing:.4px;}
+
+  .toolbar{display:flex; gap:8px; align-items:center; margin-top:12px; flex-wrap:wrap;}
+  .tb-grupo{display:flex; align-items:center; gap:6px; background:rgba(255,255,255,.14); padding:5px 10px; border-radius:20px;}
+  .tb-grupo label{font-size:11px; font-weight:700; opacity:.9;}
+  .tb-grupo select{
+    border:none; background:#fff; color:var(--azul); font-size:12px; font-weight:700;
+    padding:4px 8px; border-radius:12px; cursor:pointer; outline:none;
+  }
+  .btn-mini{
+    background:rgba(255,255,255,.18); color:#fff; border:none; padding:7px 12px;
+    border-radius:20px; font-size:12px; font-weight:700; cursor:pointer;
+  }
+  .btn-mini.activo{background:#fff; color:var(--azul);}
+  .switch{display:inline-flex; align-items:center; gap:7px; cursor:pointer; user-select:none;}
+  .switch .track{width:40px; height:22px; border-radius:20px; background:rgba(255,255,255,.3); position:relative; transition:background .15s; flex:0 0 auto;}
+  .switch .knob{position:absolute; top:2px; left:2px; width:18px; height:18px; border-radius:50%; background:#fff; transition:left .15s;}
+  .switch.on .track{background:#69f0ae;}
+  .switch.on .knob{left:20px;}
+  .switch span{font-size:12px; font-weight:700;}
+
+  main{padding:14px 14px 60px 14px; max-width:720px; margin:0 auto;}
+
+  .cont-card{background:var(--tarjeta); border-radius:14px; margin-bottom:12px; overflow:hidden; box-shadow:0 1px 6px rgba(0,0,0,.07); border:1px solid var(--borde);}
+  .cont-head{display:flex; align-items:center; gap:11px; padding:13px 14px; cursor:pointer; user-select:none; border-left:5px solid var(--azul);}
+  .cont-head.actual{border-left-color:var(--verde); background:#f3faf4;}
+  .cont-num{font-size:16px; font-weight:800; color:var(--texto);}
+  .chip-eq{font-size:10.5px; font-weight:800; letter-spacing:.4px; text-transform:uppercase; color:#fff; background:var(--azul2); padding:3px 9px; border-radius:20px;}
+  .chip-actual{background:var(--verde);}
+  .cont-meta{font-size:11.5px; color:var(--texto2); margin-top:3px;}
+  .cont-info{flex:1; min-width:0;}
+  .cont-badge{font-size:12px; font-weight:800; color:var(--azul); background:#e3f2fd; padding:5px 11px; border-radius:20px; flex-shrink:0;}
+  .flecha{font-size:20px; color:var(--texto2); font-weight:700; transition:transform .15s; flex-shrink:0;}
+  .cont-card.abierto .flecha{transform:rotate(90deg);}
+  .cont-body{display:none; border-top:1px solid var(--borde);}
+  .cont-card.abierto .cont-body{display:block;}
+
+  .persona-head{display:flex; align-items:center; gap:10px; padding:11px 14px; background:#fafbfc; border-top:1px solid #eef2f5;}
+  .persona-head:first-child{border-top:none;}
+  .avatar{width:34px; height:34px; border-radius:50%; flex-shrink:0; display:flex; align-items:center; justify-content:center; font-weight:800; color:#fff; font-size:14px;}
+  .persona-nom{font-weight:800; font-size:14px; flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+  .persona-cnt{font-size:11.5px; font-weight:700; color:var(--texto2); background:#eceff1; padding:3px 9px; border-radius:20px; flex-shrink:0;}
+
+  .pal-fila{display:flex; align-items:center; gap:10px; padding:10px 14px 10px 16px; border-top:1px solid #f1f4f6; font-size:13px;}
+  .pal-main{flex:1; min-width:0;}
+  .pal-ilp{font-weight:700; font-family:ui-monospace,monospace; font-size:13px; color:var(--texto); word-break:break-all;}
+  .pal-sku{font-size:11.5px; color:var(--texto2); font-family:ui-monospace,monospace; margin-top:2px; word-break:break-all;}
+  .ubic{font-weight:700; font-family:ui-monospace,monospace; color:var(--azul); background:#e3f2fd; padding:4px 8px; border-radius:6px; font-size:12px; flex-shrink:0;}
+  .ubic.vacia{color:var(--naranja); background:#fff3e0;}
+  .pal-cant{font-size:12px; color:var(--texto2); font-weight:700; flex-shrink:0; min-width:34px; text-align:right;}
+  .pal-hora{font-size:10.5px; color:var(--gris); flex-shrink:0; min-width:40px; text-align:right;}
+
+  .sin-cont{text-align:center; padding:48px 20px; color:var(--texto2);}
+  .sin-cont .emoji{font-size:46px; display:block; margin-bottom:12px;}
+  .sin-cont b{color:var(--texto);}
+  .actualizado{font-size:11px; color:var(--texto2); text-align:center; margin-top:18px;}
+
+  /* login */
+  .overlay{position:fixed; inset:0; background:linear-gradient(135deg,var(--azul),var(--azul2)); display:flex; align-items:center; justify-content:center; z-index:100; padding:24px;}
+  .overlay.oculto{display:none;}
+  .login-card{background:#fff; border-radius:20px; padding:28px 24px; width:100%; max-width:360px; text-align:center; box-shadow:0 10px 40px rgba(0,0,0,.3);}
+  .login-logo{width:62px; height:62px; border-radius:16px; background:var(--azul); color:#fff; display:flex; align-items:center; justify-content:center; font-weight:800; font-size:20px; margin:0 auto 14px auto;}
+  .login-card h1{font-size:20px; margin:0 0 4px 0;}
+  .login-card p{font-size:13px; color:var(--texto2); margin:0 0 18px 0;}
+  .login-card input{width:100%; padding:14px; font-size:17px; text-align:center; border:2px solid var(--borde); border-radius:12px; margin-bottom:8px; font-weight:700; letter-spacing:1px; outline:none; text-transform:uppercase;}
+  .login-card input:focus{border-color:var(--azul);}
+  .login-hint{font-size:11px; color:var(--texto2); margin:0 0 16px 0;}
+  .btn{width:100%; padding:14px; font-size:16px; font-weight:700; color:#fff; background:var(--verde); border:none; border-radius:12px; cursor:pointer;}
+  .btn:active{opacity:.85;}
+  .toast{position:fixed; bottom:24px; left:50%; transform:translateX(-50%); background:#263238; color:#fff; padding:12px 20px; border-radius:30px; font-size:13px; font-weight:600; z-index:200; opacity:0; transition:opacity .25s; pointer-events:none; box-shadow:0 4px 20px rgba(0,0,0,.3);}
+  .toast.show{opacity:1;}
+
+  /* idioma */
+  .lang-login{display:flex; gap:8px; justify-content:center; margin-top:16px;}
+  .lang-login .lang-btn{
+    flex:1; padding:9px 0; border:2px solid var(--borde); background:#fff; color:var(--texto2);
+    border-radius:10px; font-size:13px; font-weight:800; cursor:pointer;
+  }
+  .lang-login .lang-btn.activo{border-color:var(--azul); background:var(--azul); color:#fff;}
+  .tb-lang{display:flex; gap:4px; background:rgba(255,255,255,.14); padding:4px; border-radius:20px;}
+  .tb-lang .lang-btn{
+    border:none; background:transparent; color:#fff; opacity:.7; padding:4px 9px;
+    border-radius:16px; font-size:12px; font-weight:800; cursor:pointer;
+  }
+  .tb-lang .lang-btn.activo{background:#fff; color:var(--azul); opacity:1;}
+</style>
+</head>
+<body>
+
+<!-- Login: código(s) de equipo -->
+<div class="overlay" id="login">
+  <div class="login-card">
+    <div class="login-logo">PT</div>
+    <h1>PalletTracker · Panel</h1>
+    <p id="lgSub">Containers del equipo en tiempo real</p>
+    <input id="inpCodigo" type="text" placeholder="CÓDIGO DE EQUIPO" autocomplete="off">
+    <p class="login-hint" id="lgHint">Puedes poner varios separados por coma (ej. <b>INV, A1</b>)</p>
+    <button class="btn" id="btnEntrar">Ver containers</button>
+    <div class="lang-login">
+      <button class="lang-btn" data-lang="es">ES</button>
+      <button class="lang-btn" data-lang="en">EN</button>
+      <button class="lang-btn" data-lang="zh">中文</button>
+    </div>
+  </div>
+</div>
+
+<header id="cab" style="display:none;">
+  <div class="h-fila">
+    <div>
+      <div class="h-tit"><span class="logo">PT</span> PalletTracker</div>
+      <div class="h-sub" id="subEquipos">—</div>
+    </div>
+    <div class="estado"><span class="punto" id="punto"></span><span id="txtEstado">Conectando…</span></div>
+  </div>
+
+  <div class="resumen">
+    <div class="res-item"><div class="res-num" id="resConts">0</div><div class="res-lbl" id="lblConts">Containers</div></div>
+    <div class="res-item"><div class="res-num" id="resPallets">0</div><div class="res-lbl" id="lblPallets">Pallets</div></div>
+    <div class="res-item"><div class="res-num" id="resActual">—</div><div class="res-lbl" id="lblActual">Actual</div></div>
+  </div>
+
+  <div class="toolbar">
+    <div class="tb-grupo">
+      <label id="lblOrdenar">Ordenar</label>
+      <select id="selOrden">
+        <option value="entrada">Entrada</option>
+        <option value="sku">SKU</option>
+        <option value="ilp">ILP</option>
+        <option value="ubic">Ubicación</option>
+      </select>
+    </div>
+    <div class="switch" id="swPersona"><span id="lblPersona">Por persona</span><span class="track"><span class="knob"></span></span></div>
+    <button class="btn-mini activo" id="btnHoy">Hoy</button>
+    <button class="btn-mini" id="btnTodos">Todos</button>
+    <button class="btn-mini" id="btnCambiar">Cambiar código</button>
+    <div class="tb-lang">
+      <button class="lang-btn" data-lang="es">ES</button>
+      <button class="lang-btn" data-lang="en">EN</button>
+      <button class="lang-btn" data-lang="zh">中文</button>
+    </div>
+  </div>
+</header>
+
+<main id="main" style="display:none;">
+  <div id="lista"></div>
+  <div class="actualizado" id="actualizado"></div>
+</main>
+
+<div class="toast" id="toast"></div>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script>
+const firebaseConfig = {
+  apiKey: "AIzaSyBnAHU2lBl9TaWUb8LKbVx_gxepiE80ut8",
+  databaseURL: "https://aunload-rescue-default-rtdb.firebaseio.com",
+  projectId: "aunload-rescue",
+  storageBucket: "aunload-rescue.firebasestorage.app",
+  messagingSenderId: "963708693750",
+  appId: "1:963708693750:android:a4967bd15b6385184310d7"
+};
+firebase.initializeApp(firebaseConfig);
+const db = firebase.database();
+
+
+// ====================== Estado ======================
+let codigos = [];                 // códigos de equipo que se están viendo
+let datos = {};                   // { teamKey: { containers:{...}, codigoOriginal } }
+let actuales = {};                // { teamKey: idContenedorActual "yyyy-MM-dd#N" }
+let refs = [];                    // referencias Firebase activas (para desconectar)
+let orden = localStorage.getItem('pt_orden') || 'entrada';
+let porPersona = localStorage.getItem('pt_por_persona') === '1';
+let soloHoy = localStorage.getItem('pt_solo_hoy') !== '0';   // por defecto: hoy
+let abiertos = {};                // containers expandidos (clave única -> true)
+let lang = localStorage.getItem('pt_lang') || 'es';
+
+// ====================== Idiomas (ES / EN / ZH) ======================
+const I18N = {
+  es:{
+    lg_sub:"Containers del equipo en tiempo real",
+    codigo_ph:"CÓDIGO DE EQUIPO",
+    codigo_hint:'Puedes poner varios separados por coma (ej. <b>INV, A1</b>)',
+    ver:"Ver containers",
+    equipo:"Equipo: ",
+    conectando:"Conectando…", envivo:"En vivo", sinconexion:"Sin conexión",
+    containers:"Containers", pallets:"Pallets", actual:"Actual",
+    ordenar:"Ordenar", ord_entrada:"Entrada", ord_sku:"SKU", ord_ilp:"ILP", ord_ubic:"Ubicación",
+    porpersona:"Por persona", hoy:"Hoy", todos:"Todos", cambiar:"Cambiar código",
+    container:"Container", pallets_lbl:"pallets", actual_suf:" · actual",
+    sinpallets:"Sin pallets todavía.", sinnombre:"(sin nombre)", subic:"s/ubic",
+    nohoy:"No hay containers <b>hoy</b> para ", noconts:"No hay containers para ",
+    revisa:"<br><br>Revisa el código de equipo o cambia a <b>Todos</b>.",
+    actualizado:"Actualizado ", toast_codigo:"Escribe un código de equipo"
+  },
+  en:{
+    lg_sub:"Team containers in real time",
+    codigo_ph:"TEAM CODE",
+    codigo_hint:'You can enter several separated by comma (e.g. <b>INV, A1</b>)',
+    ver:"View containers",
+    equipo:"Team: ",
+    conectando:"Connecting…", envivo:"Live", sinconexion:"Offline",
+    containers:"Containers", pallets:"Pallets", actual:"Current",
+    ordenar:"Sort", ord_entrada:"Entry", ord_sku:"SKU", ord_ilp:"ILP", ord_ubic:"Location",
+    porpersona:"By person", hoy:"Today", todos:"All", cambiar:"Change code",
+    container:"Container", pallets_lbl:"pallets", actual_suf:" · current",
+    sinpallets:"No pallets yet.", sinnombre:"(no name)", subic:"no loc",
+    nohoy:"No containers <b>today</b> for ", noconts:"No containers for ",
+    revisa:"<br><br>Check the team code or switch to <b>All</b>.",
+    actualizado:"Updated ", toast_codigo:"Enter a team code"
+  },
+  zh:{
+    lg_sub:"实时查看团队容器",
+    codigo_ph:"团队代码",
+    codigo_hint:'可用逗号分隔输入多个（例如 <b>INV, A1</b>）',
+    ver:"查看容器",
+    equipo:"团队：",
+    conectando:"连接中…", envivo:"实时", sinconexion:"离线",
+    containers:"容器", pallets:"托盘", actual:"当前",
+    ordenar:"排序", ord_entrada:"录入顺序", ord_sku:"SKU", ord_ilp:"ILP", ord_ubic:"库位",
+    porpersona:"按人员", hoy:"今天", todos:"全部", cambiar:"更改代码",
+    container:"容器", pallets_lbl:"托盘", actual_suf:" · 当前",
+    sinpallets:"暂无托盘。", sinnombre:"（无名称）", subic:"无库位",
+    nohoy:"<b>今天</b>没有容器，团队 ", noconts:"没有容器，团队 ",
+    revisa:"<br><br>请检查团队代码或切换到 <b>全部</b>。",
+    actualizado:"更新于 ", toast_codigo:"请输入团队代码"
+  }
+};
+function t(k){ return (I18N[lang]&&I18N[lang][k]!=null)? I18N[lang][k] : I18N.es[k]; }
+
+function aplicarIdioma(){
+  document.documentElement.lang = (lang==='zh'?'zh-CN':lang);
+  // login
+  document.getElementById('lgSub').textContent = t('lg_sub');
+  document.getElementById('inpCodigo').setAttribute('placeholder', t('codigo_ph'));
+  document.getElementById('lgHint').innerHTML = t('codigo_hint');
+  document.getElementById('btnEntrar').textContent = t('ver');
+  // header
+  document.getElementById('lblConts').textContent = t('containers');
+  document.getElementById('lblPallets').textContent = t('pallets');
+  document.getElementById('lblActual').textContent = t('actual');
+  document.getElementById('lblOrdenar').textContent = t('ordenar');
+  const so=document.getElementById('selOrden');
+  so.options[0].textContent=t('ord_entrada'); so.options[1].textContent=t('ord_sku');
+  so.options[2].textContent=t('ord_ilp');     so.options[3].textContent=t('ord_ubic');
+  document.getElementById('lblPersona').textContent = t('porpersona');
+  document.getElementById('btnHoy').textContent = t('hoy');
+  document.getElementById('btnTodos').textContent = t('todos');
+  document.getElementById('btnCambiar').textContent = t('cambiar');
+  if(codigos.length) document.getElementById('subEquipos').textContent = t('equipo')+codigos.join(', ').toUpperCase();
+  // estado de conexión (si ya está marcado)
+  const pt=document.getElementById('punto');
+  if(pt.classList.contains('on')) document.getElementById('txtEstado').textContent=t('envivo');
+  else if(pt.classList.contains('off')) document.getElementById('txtEstado').textContent=t('sinconexion');
+  else document.getElementById('txtEstado').textContent=t('conectando');
+  // botones de idioma
+  document.querySelectorAll('.lang-btn').forEach(b=>b.classList.toggle('activo', b.getAttribute('data-lang')===lang));
+}
+function cambiarIdioma(l){
+  if(!I18N[l]) return;
+  lang=l; localStorage.setItem('pt_lang',l);
+  aplicarIdioma();
+  if(document.getElementById('main').style.display!=='none') render();
+}
+
+// ====================== Utilidades ======================
+function sanitizeKey(k){ return (k==null?'unknown':String(k)).replace(/[.#$\[\]/]/g,'_'); }
+function hoyISO(){
+  const d=new Date();
+  const mm=String(d.getMonth()+1).padStart(2,'0');
+  const dd=String(d.getDate()).padStart(2,'0');
+  return d.getFullYear()+'-'+mm+'-'+dd;
+}
+// clave container en Firebase = "yyyy-MM-dd_N"  →  fecha + número
+function parseContainer(key){
+  const i = key.lastIndexOf('_');
+  if(i<0) return {fecha:key, numero:0};
+  return { fecha:key.substring(0,i), numero:parseInt(key.substring(i+1),10)||0 };
+}
+function horaDe(ts){
+  if(!ts) return '';
+  const d=new Date(ts);
+  return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
+}
+function fechaBonita(iso){
+  const p=iso.split('-'); if(p.length!==3) return iso;
+  return p[2]+'/'+p[1]+'/'+p[0];
+}
+const COLORES=['#1565c0','#2e7d32','#ef6c00','#6a1b9a','#00838f','#c62828','#5d4037','#283593'];
+function colorPersona(nombre){
+  let h=0; for(let i=0;i<nombre.length;i++) h=(h*31+nombre.charCodeAt(i))&0xffffffff;
+  return COLORES[Math.abs(h)%COLORES.length];
+}
+function inicial(nombre){ return (nombre||'?').trim().charAt(0).toUpperCase()||'?'; }
+function numIlp(code){ const m=(code||'').match(/\d+/g); return m?parseInt(m.join(''),10):0; }
+function toast(msg){ const t=document.getElementById('toast'); t.textContent=msg; t.classList.add('show'); setTimeout(()=>t.classList.remove('show'),1800); }
+
+// ====================== Ordenar ======================
+function ordenar(pallets){
+  const a=pallets.slice();
+  a.sort((x,y)=>{
+    switch(orden){
+      case 'sku':  return (x.sku||'').localeCompare(y.sku||'') || (x.timestamp||0)-(y.timestamp||0);
+      case 'ilp':  return numIlp(x.palletCode)-numIlp(y.palletCode) || (x.palletCode||'').localeCompare(y.palletCode||'');
+      case 'ubic': return (x.ubicacion||'~').localeCompare(y.ubicacion||'~') || (x.timestamp||0)-(y.timestamp||0);
+      default:     return (x.timestamp||0)-(y.timestamp||0); // entrada
+    }
+  });
+  return a;
+}
+
+// ====================== Firebase ======================
+function desconectar(){
+  refs.forEach(r=>{ try{ r.ref.off('value', r.cb); }catch(e){} });
+  refs=[];
+}
+function conectar(){
+  desconectar();
+  datos={}; actuales={};
+  codigos.forEach(cod=>{
+    const teamKey=sanitizeKey(cod.trim());
+    if(!teamKey) return;
+    datos[teamKey]={ codigo:cod.trim().toUpperCase(), containers:{} };
+
+    const rc=db.ref('equipos/'+teamKey+'/containers');
+    const cbC=snap=>{ datos[teamKey].containers = snap.val()||{}; render(); };
+    rc.on('value', cbC); refs.push({ref:rc,cb:cbC});
+
+    const ra=db.ref('equipos/'+teamKey+'/contenedorActual');
+    const cbA=snap=>{ const v=snap.val(); actuales[teamKey]= v&&v.id? v.id : null; render(); };
+    ra.on('value', cbA); refs.push({ref:ra,cb:cbA});
+  });
+  // estado de conexión
+  db.ref('.info/connected').on('value', s=>{
+    const on=!!s.val();
+    document.getElementById('punto').className='punto '+(on?'on':'off');
+    document.getElementById('txtEstado').textContent= on?t('envivo'):t('sinconexion');
+  });
+}
+
+// ====================== Render ======================
+function render(){
+  const cont=document.getElementById('lista');
+  const hoy=hoyISO();
+
+  // reunir todos los containers de todos los equipos
+  let tarjetas=[];
+  let totalPallets=0, totalConts=0, actualTxt='—';
+
+  Object.keys(datos).forEach(teamKey=>{
+    const eq=datos[teamKey];
+    const idActual = actuales[teamKey];                       // "yyyy-MM-dd#N"
+    const keyActual = idActual? sanitizeKey(idActual) : null; // "yyyy-MM-dd_N"
+    Object.keys(eq.containers||{}).forEach(ckey=>{
+      const info=parseContainer(ckey);
+      if(soloHoy && info.fecha!==hoy) return;
+      const palletsObj=(eq.containers[ckey]||{}).pallets||{};
+      const pallets=Object.keys(palletsObj).map(k=>palletsObj[k]).filter(Boolean);
+      tarjetas.push({
+        teamKey, codigo:eq.codigo, ckey,
+        fecha:info.fecha, numero:info.numero,
+        esActual:(keyActual===ckey),
+        pallets
+      });
+      totalConts++;
+      totalPallets+=pallets.length;
+      if(keyActual===ckey) actualTxt='#'+info.numero;
+    });
+  });
+
+  // resumen
+  document.getElementById('resConts').textContent=totalConts;
+  document.getElementById('resPallets').textContent=totalPallets;
+  document.getElementById('resActual').textContent=actualTxt;
+
+  // orden de las tarjetas: actual primero, luego por fecha+número desc (más reciente arriba)
+  tarjetas.sort((a,b)=>{
+    if(a.esActual!==b.esActual) return a.esActual? -1:1;
+    if(a.fecha!==b.fecha) return a.fecha<b.fecha?1:-1;
+    return b.numero-a.numero;
+  });
+
+  if(tarjetas.length===0){
+    cont.innerHTML='<div class="sin-cont"><span class="emoji">📦</span>'
+      +(soloHoy? t('nohoy')+codigos.join(', ').toUpperCase()+'.' : t('noconts')+codigos.join(', ').toUpperCase()+'.')
+      +t('revisa')+'</div>';
+    sello();
+    return;
+  }
+
+  const variosEquipos = Object.keys(datos).length>1;
+  let html='';
+  tarjetas.forEach(tt=>{
+    const uid=tt.teamKey+'|'+tt.ckey;
+    const abierto = abiertos[uid] || tt.esActual;             // el actual se abre por defecto
+    html+='<div class="cont-card'+(abierto?' abierto':'')+'" data-uid="'+uid+'">';
+    html+= '<div class="cont-head'+(tt.esActual?' actual':'')+'" data-toggle="'+uid+'">';
+    html+=  '<div class="cont-info">';
+    html+=   '<div class="cont-num">'+t('container')+' '+tt.numero+'</div>';
+    html+=   '<div class="cont-meta">'
+             +'<span class="chip-eq'+(tt.esActual?' chip-actual':'')+'">'+escapar(tt.codigo)+'</span> '
+             +fechaBonita(tt.fecha)+(tt.esActual? t('actual_suf') :'')+'</div>';
+    html+=  '</div>';
+    html+=  '<span class="cont-badge">'+tt.pallets.length+' '+t('pallets_lbl')+'</span>';
+    html+=  '<span class="flecha">›</span>';
+    html+= '</div>';
+    html+= '<div class="cont-body">'+cuerpoContainer(tt)+'</div>';
+    html+='</div>';
+  });
+  cont.innerHTML=html;
+
+  // toggles
+  cont.querySelectorAll('[data-toggle]').forEach(el=>{
+    el.addEventListener('click',()=>{
+      const uid=el.getAttribute('data-toggle');
+      const card=cont.querySelector('.cont-card[data-uid="'+CSS.escape(uid)+'"]');
+      const ab=card.classList.toggle('abierto');
+      abiertos[uid]=ab;
+    });
+  });
+  sello();
+}
+
+function cuerpoContainer(tt){
+  if(tt.pallets.length===0) return '<div class="pal-fila" style="color:var(--texto2)">'+t('sinpallets')+'</div>';
+  if(porPersona){
+    // agrupar por deviceName
+    const grupos={};
+    tt.pallets.forEach(p=>{
+      const nom=(p.deviceName&&String(p.deviceName).trim())||t('sinnombre');
+      (grupos[nom]=grupos[nom]||[]).push(p);
+    });
+    // personas ordenadas por nombre
+    let out='';
+    Object.keys(grupos).sort((a,b)=>a.localeCompare(b)).forEach(nom=>{
+      const lista=ordenar(grupos[nom]);
+      const col=colorPersona(nom);
+      out+='<div class="persona-head">'
+           +'<span class="avatar" style="background:'+col+'">'+inicial(nom)+'</span>'
+           +'<span class="persona-nom">'+escapar(nom)+'</span>'
+           +'<span class="persona-cnt">'+lista.length+'</span></div>';
+      out+=lista.map(filaPallet).join('');
+    });
+    return out;
+  }
+  return ordenar(tt.pallets).map(filaPallet).join('');
+}
+
+function filaPallet(p){
+  const ubic=(p.ubicacion&&String(p.ubicacion).trim())||'';
+  const cant=(p.cantidad!=null)? (''+p.cantidad) : '';
+  return '<div class="pal-fila">'
+    +'<div class="pal-main">'
+    +  '<div class="pal-ilp">'+escapar(p.palletCode||'—')+'</div>'
+    +  (p.sku?'<div class="pal-sku">'+escapar(p.sku)+'</div>':'')
+    +'</div>'
+    +(ubic?'<span class="ubic">'+escapar(ubic)+'</span>':'<span class="ubic vacia">'+t('subic')+'</span>')
+    +(cant?'<span class="pal-cant">'+escapar(cant)+'</span>':'')
+    +'<span class="pal-hora">'+horaDe(p.timestamp)+'</span>'
+    +'</div>';
+}
+
+function escapar(s){ return String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+function sello(){ document.getElementById('actualizado').textContent=t('actualizado')+new Date().toLocaleTimeString(); }
+
+// ====================== Controles ======================
+function entrar(){
+  const raw=document.getElementById('inpCodigo').value.trim();
+  if(!raw){ toast(t('toast_codigo')); return; }
+  codigos=raw.split(',').map(s=>s.trim()).filter(Boolean);
+  localStorage.setItem('pt_codigos', codigos.join(','));
+  document.getElementById('login').classList.add('oculto');
+  document.getElementById('cab').style.display='block';
+  document.getElementById('main').style.display='block';
+  document.getElementById('subEquipos').textContent=t('equipo')+codigos.join(', ').toUpperCase();
+  aplicarUI();
+  conectar();
+}
+function aplicarUI(){
+  document.getElementById('selOrden').value=orden;
+  document.getElementById('swPersona').classList.toggle('on',porPersona);
+  document.getElementById('btnHoy').classList.toggle('activo',soloHoy);
+  document.getElementById('btnTodos').classList.toggle('activo',!soloHoy);
+}
+
+document.getElementById('btnEntrar').addEventListener('click',entrar);
+document.getElementById('inpCodigo').addEventListener('keydown',e=>{ if(e.key==='Enter') entrar(); });
+document.getElementById('selOrden').addEventListener('change',e=>{ orden=e.target.value; localStorage.setItem('pt_orden',orden); render(); });
+document.getElementById('swPersona').addEventListener('click',()=>{ porPersona=!porPersona; localStorage.setItem('pt_por_persona',porPersona?'1':'0'); aplicarUI(); render(); });
+document.getElementById('btnHoy').addEventListener('click',()=>{ soloHoy=true; localStorage.setItem('pt_solo_hoy','1'); aplicarUI(); render(); });
+document.getElementById('btnTodos').addEventListener('click',()=>{ soloHoy=false; localStorage.setItem('pt_solo_hoy','0'); aplicarUI(); render(); });
+document.getElementById('btnCambiar').addEventListener('click',()=>{
+  desconectar();
+  document.getElementById('cab').style.display='none';
+  document.getElementById('main').style.display='none';
+  document.getElementById('login').classList.remove('oculto');
+  document.getElementById('inpCodigo').value=codigos.join(', ');
+  document.getElementById('inpCodigo').focus();
+});
+document.querySelectorAll('.lang-btn').forEach(b=>{
+  b.addEventListener('click',()=>cambiarIdioma(b.getAttribute('data-lang')));
+});
+
+// ====================== Arranque ======================
+(function init(){
+  aplicarIdioma();
+  const guardado=localStorage.getItem('pt_codigos');
+  if(guardado){
+    document.getElementById('inpCodigo').value=guardado;
+    codigos=guardado.split(',').map(s=>s.trim()).filter(Boolean);
+    entrar();
+  } else {
+    document.getElementById('inpCodigo').focus();
+  }
+})();
+</script>
+</body>
+</html>
