@@ -7,6 +7,9 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="PalletTracker Panel">
 <meta name="theme-color" content="#0d47a1">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<meta http-equiv="Expires" content="0">
 <title>PalletTracker · Panel</title>
 <style>
   :root{
@@ -152,6 +155,33 @@
   .login-hint{font-size:11px; color:var(--texto2); margin:0 0 16px 0;}
   .btn{width:100%; padding:14px; font-size:16px; font-weight:700; color:#fff; background:var(--verde); border:none; border-radius:12px; cursor:pointer;}
   .btn:active{opacity:.85;}
+  /* Botón Actualizar (recarga forzada sin caché) — esquina superior derecha */
+  .btn-refresh{
+    position:fixed; z-index:300;
+    top:calc(env(safe-area-inset-top) + 8px);
+    right:calc(env(safe-area-inset-right) + 10px);
+    display:flex; align-items:center; gap:6px;
+    background:rgba(255,255,255,.95); color:var(--azul);
+    border:none; border-radius:20px; padding:7px 12px;
+    font-size:13px; font-weight:700; cursor:pointer;
+    box-shadow:0 2px 8px rgba(0,0,0,.28);
+    font-family:inherit; -webkit-tap-highlight-color:transparent;
+  }
+  .btn-refresh .ico{font-size:14px; line-height:1; display:inline-block;}
+  .btn-refresh:active{transform:scale(.95);}
+  .btn-refresh[disabled]{opacity:.7;}
+  .btn-refresh.girando .ico{animation:ptspin .8s linear infinite;}
+  @keyframes ptspin{to{transform:rotate(360deg);}}
+  /* reservar espacio para que "En vivo" no quede bajo el botón */
+  .h-fila{padding-right:104px;}
+  /* identificador de versión del panel (discreto) */
+  .panel-ver{
+    position:fixed; z-index:120;
+    left:calc(env(safe-area-inset-left) + 8px);
+    bottom:calc(env(safe-area-inset-bottom) + 6px);
+    font-size:10px; color:rgba(0,0,0,.35); pointer-events:none;
+    background:rgba(255,255,255,.4); padding:1px 6px; border-radius:8px;
+  }
   .toast{position:fixed; bottom:24px; left:50%; transform:translateX(-50%); background:#263238; color:#fff; padding:12px 20px; border-radius:30px; font-size:13px; font-weight:600; z-index:200; opacity:0; transition:opacity .25s; pointer-events:none; box-shadow:0 4px 20px rgba(0,0,0,.3);}
   .toast.show{opacity:1;}
 
@@ -215,6 +245,11 @@
 </style>
 </head>
 <body>
+
+<!-- Botón Actualizar: fuerza recarga sin caché (Safari/PWA). Visible siempre. -->
+<button class="btn-refresh" id="btnRefresh" title="Actualizar panel"><span class="ico">🔄</span><span id="btnRefreshTxt">Actualizar</span></button>
+<!-- Identificador de versión del panel (discreto) -->
+<div class="panel-ver" id="panelVer"></div>
 
 <!-- Login: código(s) de equipo -->
 <div class="overlay" id="login">
@@ -304,6 +339,7 @@ let porPersona = localStorage.getItem('pt_por_persona') === '1';
 let soloHoy = localStorage.getItem('pt_solo_hoy') !== '0';   // por defecto: hoy
 let abiertos = {};                // containers expandidos (clave única -> true)
 let lang = localStorage.getItem('pt_lang') || 'es';
+const PANEL_VERSION = '2026-12-18';   // identificador de versión del panel web
 const ONLINE_MS = 10*60*1000;     // actividad < 10 min = "en línea"
 let tickTimer = null;             // refresco periódico (estado en línea / "hace Xm")
 
@@ -326,7 +362,8 @@ const I18N = {
     actualizado:"Actualizado ", toast_codigo:"Escribe un código de equipo",
     ba_tit:"Trabajando ahora:", disp_tit:"Dispositivos", disp_online:"en línea",
     sin_disp:"Sin dispositivos con actividad hoy.", ahora:"ahora",
-    hace_min:"hace %m", hace_hora:"hace %h"
+    hace_min:"hace %m", hace_hora:"hace %h",
+    actualizar:"Actualizar", actualizando:"Actualizando…"
   },
   en:{
     lg_sub:"Team containers in real time",
@@ -345,7 +382,8 @@ const I18N = {
     actualizado:"Updated ", toast_codigo:"Enter a team code",
     ba_tit:"Working now:", disp_tit:"Devices", disp_online:"online",
     sin_disp:"No devices with activity today.", ahora:"now",
-    hace_min:"%m ago", hace_hora:"%h ago"
+    hace_min:"%m ago", hace_hora:"%h ago",
+    actualizar:"Refresh", actualizando:"Updating…"
   },
   zh:{
     lg_sub:"实时查看团队容器",
@@ -364,7 +402,8 @@ const I18N = {
     actualizado:"更新于 ", toast_codigo:"请输入团队代码",
     ba_tit:"正在处理：", disp_tit:"设备", disp_online:"在线",
     sin_disp:"今天没有设备活动。", ahora:"刚刚",
-    hace_min:"%m 前", hace_hora:"%h 前"
+    hace_min:"%m 前", hace_hora:"%h 前",
+    actualizar:"刷新", actualizando:"正在更新…"
   }
 };
 function t(k){ return (I18N[lang]&&I18N[lang][k]!=null)? I18N[lang][k] : I18N.es[k]; }
@@ -396,6 +435,13 @@ function aplicarIdioma(){
   else document.getElementById('txtEstado').textContent=t('conectando');
   // botones de idioma
   document.querySelectorAll('.lang-btn').forEach(b=>b.classList.toggle('activo', b.getAttribute('data-lang')===lang));
+  // botón Actualizar + identificador de versión
+  const brt=document.getElementById('btnRefreshTxt');
+  if(brt) brt.textContent=t('actualizar');
+  const br=document.getElementById('btnRefresh');
+  if(br) br.setAttribute('title', t('actualizar')+' · v'+PANEL_VERSION);
+  const pv=document.getElementById('panelVer');
+  if(pv) pv.textContent='v'+PANEL_VERSION;
 }
 function cambiarIdioma(l){
   if(!I18N[l]) return;
@@ -746,6 +792,42 @@ document.getElementById('btnCambiar').addEventListener('click',()=>{
 document.querySelectorAll('.lang-btn').forEach(b=>{
   b.addEventListener('click',()=>cambiarIdioma(b.getAttribute('data-lang')));
 });
+
+// Botón Actualizar: fuerza que Safari/PWA carguen la versión más nueva.
+// 1) desregistra service workers, 2) borra Cache Storage, 3) recarga con
+// cache-busting. NO toca localStorage (conserva código de equipo e idioma).
+async function forzarActualizacion(){
+  const btn=document.getElementById('btnRefresh');
+  try{
+    if(btn){
+      btn.setAttribute('disabled','');
+      btn.classList.add('girando');
+      const txt=document.getElementById('btnRefreshTxt');
+      if(txt) txt.textContent=t('actualizando');
+    }
+    toast(t('actualizando'));
+    try{
+      if('serviceWorker' in navigator){
+        const regs=await navigator.serviceWorker.getRegistrations();
+        await Promise.all(regs.map(r=>r.unregister()));
+      }
+    }catch(e){}
+    try{
+      if(window.caches && caches.keys){
+        const ks=await caches.keys();
+        await Promise.all(ks.map(k=>caches.delete(k)));
+      }
+    }catch(e){}
+  }catch(e){}
+  // recarga con parámetro anti-caché, conservando el hash
+  const base=location.pathname;
+  const hash=location.hash||'';
+  location.replace(base+'?v='+Date.now()+hash);
+}
+(function(){
+  const btn=document.getElementById('btnRefresh');
+  if(btn) btn.addEventListener('click',forzarActualizacion);
+})();
 
 // ====================== Arranque ======================
 (function init(){
