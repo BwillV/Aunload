@@ -339,9 +339,24 @@ let porPersona = localStorage.getItem('pt_por_persona') === '1';
 let soloHoy = localStorage.getItem('pt_solo_hoy') !== '0';   // por defecto: hoy
 let abiertos = {};                // containers expandidos (clave única -> true)
 let lang = localStorage.getItem('pt_lang') || 'es';
-const PANEL_VERSION = '2026-12-18';   // identificador de versión del panel web
+const PANEL_VERSION = '2026-12-18b';   // identificador de versión del panel web
 const ONLINE_MS = 10*60*1000;     // actividad < 10 min = "en línea"
 let tickTimer = null;             // refresco periódico (estado en línea / "hace Xm")
+let sdkReady = {};                // teamKey -> true cuando el SDK ya entregó datos
+const RTDB_URL = 'https://aunload-rescue-default-rtdb.firebaseio.com';
+// Respaldo por REST: en Safari móvil el SDK a veces conecta ("Live") pero no
+// entrega el nodo grande por websocket. Aquí cargamos por HTTP directo.
+function cargarRest(teamKey){
+  if(!datos[teamKey]) return;
+  fetch(RTDB_URL+'/equipos/'+teamKey+'/containers.json?t='+Date.now()).then(r=>r.ok?r.json():null).then(v=>{
+    if(sdkReady[teamKey] || !datos[teamKey]) return; // el SDK ya mandó datos en vivo
+    datos[teamKey].containers = v||{}; render();
+  }).catch(()=>{});
+  fetch(RTDB_URL+'/equipos/'+teamKey+'/contenedorActual.json?t='+Date.now()).then(r=>r.ok?r.json():null).then(v=>{
+    if(sdkReady[teamKey]) return;
+    actuales[teamKey]= v&&v.id? v.id : null; render();
+  }).catch(()=>{});
+}
 
 // ====================== Idiomas (ES / EN / ZH) ======================
 const I18N = {
@@ -526,19 +541,24 @@ function desconectar(){
 }
 function conectar(){
   desconectar();
-  datos={}; actuales={};
+  datos={}; actuales={}; sdkReady={};
   codigos.forEach(cod=>{
     const teamKey=sanitizeKey(cod.trim());
     if(!teamKey) return;
     datos[teamKey]={ codigo:cod.trim().toUpperCase(), containers:{} };
 
     const rc=db.ref('equipos/'+teamKey+'/containers');
-    const cbC=snap=>{ datos[teamKey].containers = snap.val()||{}; render(); };
-    rc.on('value', cbC); refs.push({ref:rc,cb:cbC});
+    const cbC=snap=>{ sdkReady[teamKey]=true; datos[teamKey].containers = snap.val()||{}; render(); };
+    rc.on('value', cbC, ()=>cargarRest(teamKey)); refs.push({ref:rc,cb:cbC});
 
     const ra=db.ref('equipos/'+teamKey+'/contenedorActual');
     const cbA=snap=>{ const v=snap.val(); actuales[teamKey]= v&&v.id? v.id : null; render(); };
     ra.on('value', cbA); refs.push({ref:ra,cb:cbA});
+
+    // Carga inmediata por REST (rápida en móvil; el SDK la sustituye al llegar)
+    cargarRest(teamKey);
+    // Reintento: si el SDK conecta pero NO entrega datos (bug Safari móvil)
+    setTimeout(()=>{ if(!sdkReady[teamKey]) cargarRest(teamKey); }, 4000);
   });
   // estado de conexión
   db.ref('.info/connected').on('value', s=>{
@@ -766,7 +786,12 @@ function entrar(){
   aplicarUI();
   conectar();
   if(tickTimer) clearInterval(tickTimer);
-  tickTimer=setInterval(()=>{ if(document.getElementById('main').style.display!=='none') render(); }, 30000);
+  tickTimer=setInterval(()=>{
+    if(document.getElementById('main').style.display==='none') return;
+    // Si el SDK conectó pero no entregó datos, seguir trayéndolos por REST
+    codigos.forEach(cod=>{ const tk=sanitizeKey(cod.trim()); if(tk && !sdkReady[tk]) cargarRest(tk); });
+    render();
+  }, 30000);
 }
 function aplicarUI(){
   document.getElementById('selOrden').value=orden;
