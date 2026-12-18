@@ -339,7 +339,7 @@ let porPersona = localStorage.getItem('pt_por_persona') === '1';
 let soloHoy = localStorage.getItem('pt_solo_hoy') !== '0';   // por defecto: hoy
 let abiertos = {};                // containers expandidos (clave única -> true)
 let lang = localStorage.getItem('pt_lang') || 'es';
-const PANEL_VERSION = '2026-12-18b';   // identificador de versión del panel web
+const PANEL_VERSION = '2026-12-18c';   // identificador de versión del panel web
 const ONLINE_MS = 10*60*1000;     // actividad < 10 min = "en línea"
 let tickTimer = null;             // refresco periódico (estado en línea / "hace Xm")
 let sdkReady = {};                // teamKey -> true cuando el SDK ya entregó datos
@@ -467,6 +467,9 @@ function cambiarIdioma(l){
 
 // ====================== Utilidades ======================
 function sanitizeKey(k){ return (k==null?'unknown':String(k)).replace(/[.#$\[\]/]/g,'_'); }
+// Clave del equipo en Firebase: siempre en mayúsculas (los scanners guardan "INV";
+// si se escribe "inv" debe leer el mismo nodo)
+function teamKeyDe(cod){ return sanitizeKey(String(cod||'').trim().toUpperCase()); }
 function hoyISO(){
   const d=new Date();
   const mm=String(d.getMonth()+1).padStart(2,'0');
@@ -543,12 +546,23 @@ function conectar(){
   desconectar();
   datos={}; actuales={}; sdkReady={};
   codigos.forEach(cod=>{
-    const teamKey=sanitizeKey(cod.trim());
+    const teamKey=teamKeyDe(cod);
     if(!teamKey) return;
     datos[teamKey]={ codigo:cod.trim().toUpperCase(), containers:{} };
 
     const rc=db.ref('equipos/'+teamKey+'/containers');
-    const cbC=snap=>{ sdkReady[teamKey]=true; datos[teamKey].containers = snap.val()||{}; render(); };
+    const cbC=snap=>{
+      const v=snap.val();
+      if(v && Object.keys(v).length){
+        sdkReady[teamKey]=true;              // el SDK sí entregó datos
+        datos[teamKey].containers=v;
+      } else if(!datos[teamKey].containers || !Object.keys(datos[teamKey].containers).length){
+        // Snapshot vacío (bug Safari móvil): no bloquear el respaldo REST
+        datos[teamKey].containers={};
+        cargarRest(teamKey);
+      }
+      render();
+    };
     rc.on('value', cbC, ()=>cargarRest(teamKey)); refs.push({ref:rc,cb:cbC});
 
     const ra=db.ref('equipos/'+teamKey+'/contenedorActual');
@@ -789,7 +803,7 @@ function entrar(){
   tickTimer=setInterval(()=>{
     if(document.getElementById('main').style.display==='none') return;
     // Si el SDK conectó pero no entregó datos, seguir trayéndolos por REST
-    codigos.forEach(cod=>{ const tk=sanitizeKey(cod.trim()); if(tk && !sdkReady[tk]) cargarRest(tk); });
+    codigos.forEach(cod=>{ const tk=teamKeyDe(cod); if(tk && !sdkReady[tk]) cargarRest(tk); });
     render();
   }, 30000);
 }
