@@ -426,10 +426,16 @@ public class FloatingButtonService extends Service {
         fabPrefs.edit().putInt(KEY_FAB_MODE, fabDisplayMode).apply();
 
         // Aviso sutil del modo activo.
-        String aviso = (fabDisplayMode == MODE_TOTAL)
-                ? "Mostrando:\u00A0TOTAL\u00A0de\u00A0dispositivos"
-                : "Mostrando:\u00A0este\u00A0dispositivo";
-        Toast.makeText(this, aviso, Toast.LENGTH_SHORT).show();
+        String aviso;
+        if (fabDisplayMode == MODE_TOTAL) {
+            // v5.34 — en Inbound con equipo, mostrar "Llevamos X · faltan Y de Z".
+            String detalle = buildTotalInboundDetail();
+            aviso = (detalle != null) ? detalle
+                    : "Mostrando:\u00A0TOTAL\u00A0de\u00A0dispositivos";
+        } else {
+            aviso = "Mostrando:\u00A0este\u00A0dispositivo";
+        }
+        Toast.makeText(this, aviso, Toast.LENGTH_LONG).show();
 
         // Animación de pulse.
         fab.animate().scaleX(0.85f).scaleY(0.85f).setDuration(80)
@@ -624,8 +630,38 @@ public class FloatingButtonService extends Service {
             currentColor = targetColor;
         }
 
-        // Actualizar notificación persistente.
-        actualizarNotificacion(shown);
+        // Actualizar notificación persistente. En modo Total+Inbound con equipo,
+        // añade el detalle "Llevamos X · faltan Y de Z".
+        String detalleTotal = (fabDisplayMode == MODE_TOTAL)
+                ? buildTotalInboundDetail() : null;
+        actualizarNotificacion(shown, detalleTotal);
+    }
+
+    /**
+     * v5.34 — Texto del modo Total en Inbound: "Llevamos X entre todos · faltan
+     * Y de Z". X = pallets del equipo en el container; Z = total de LP del inbound
+     * (detectado de "LP List: (N/M)"); Y = Z − X (mínimo 0), o los LP restantes
+     * de pantalla si son menos. Si Z aún se desconoce, solo "Llevamos X entre
+     * todos". Devuelve null si no aplica (sin equipo o fuera de Inbound).
+     */
+    private String buildTotalInboundDetail() {
+        try {
+            if (!AppMode.isInbound(this)) return null;
+            FirebaseManager fm = FirebaseManager.getInstance(this);
+            if (!fm.isTeamActive()) return null;
+            Context loc = LocaleHelper.wrap(this);
+            int x = fm.getTeamPalletCount();
+            int z = fm.getTeamTotalLP();
+            if (z <= 0) {
+                return loc.getString(R.string.fab_total_solo, x);
+            }
+            int y = Math.max(0, z - x);
+            int pantalla = fm.getFreshScreenRemainingLP();
+            if (pantalla >= 0 && pantalla < y) y = pantalla;
+            return loc.getString(R.string.fab_total_resumen, x, y, z);
+        } catch (Throwable t) {
+            return null;
+        }
     }
 
     // =============================================================
@@ -669,6 +705,10 @@ public class FloatingButtonService extends Service {
     }
 
     private void actualizarNotificacion(int scanned) {
+        actualizarNotificacion(scanned, null);
+    }
+
+    private void actualizarNotificacion(int scanned, String detailOverride) {
         try {
             NotificationManager nm = (NotificationManager)
                     getSystemService(NOTIFICATION_SERVICE);
@@ -680,7 +720,8 @@ public class FloatingButtonService extends Service {
                         : loc.getString(R.string.fab_activo_titulo);
                 String text = alerta
                         ? loc.getString(R.string.fab_alerta_texto)
-                        : loc.getString(R.string.fab_registrando, scanned);
+                        : (detailOverride != null ? detailOverride
+                                : loc.getString(R.string.fab_registrando, scanned));
 
                 Intent openApp = new Intent(this, MainActivity.class);
                 openApp.setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP);

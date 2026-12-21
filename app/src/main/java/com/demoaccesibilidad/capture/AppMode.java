@@ -49,6 +49,10 @@ public final class AppMode {
         return getMode(c) == MODE_PICKING;
     }
 
+    public static boolean isInbound(Context c) {
+        return getMode(c) == MODE_INBOUND;
+    }
+
     public static void setInventario(Context c, boolean inventario) {
         setMode(c, inventario ? MODE_INVENTARIO : MODE_INBOUND);
     }

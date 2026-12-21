@@ -233,6 +233,8 @@
     <string name="fab_canal">PalletTracker Floating</string>
     <string name="fab_canal_desc">Keeps the PalletTracker floating button active.</string>
     <string name="fab_registrando">Registering pallets: %1$d</string>
+    <string name="fab_total_resumen">%1$d done together · %2$d of %3$d left</string>
+    <string name="fab_total_solo">%1$d done together</string>
     <string name="fab_activo_titulo">📦 PalletTracker Active</string>
     <string name="fab_activo_texto">Tap the floating button to copy or switch modes.</string>
     <string name="fab_inventario_titulo">📦 Inventory Mode</string>

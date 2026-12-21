@@ -135,6 +135,19 @@ public class FirebaseManager {
     private int teamPalletCount = 0;
     private int myTeamPalletCount = 0;   // v5.1 — pallets de ESTE dispositivo en el container del equipo
 
+    // v5.34 — TOTAL de LP del inbound (Z). Lo detecta la app al leer la pantalla
+    // "LP List: (N/M)" del WMS en Inbound: M es el total de LP del container. Se
+    // guarda en equipos/{código}/containers/{id}/totalLP y SOLO sube (máximo),
+    // para que todo el equipo vea el mismo Z aunque un solo escáner haya visto la
+    // lista completa y aunque la lista en pantalla vaya bajando al ingresar.
+    private DatabaseReference teamTotalLPRef;
+    private ValueEventListener teamTotalLPListener;
+    private int teamTotalLP = 0;         // Z compartido del container actual (0 = desconocido)
+    // Respaldo local (NO sincronizado): últimos "LP restantes" vistos en pantalla
+    // por ESTE dispositivo (M - N). Si es más fiable (menor) que Z - X, se usa.
+    private volatile int lastScreenRemainingLP = -1;
+    private volatile long lastScreenRemainingTs = 0L;
+
     // ══════════════════════════════════════════════════════════════════════
     //  v5.11 — MODO INVENTARIO: recogidas compartidas del equipo.
     //  El escáner que RECOGE publica cada ubicación recogida en
@@ -1385,11 +1398,18 @@ public class FirebaseManager {
 
                 // (Re)enganchar el listener de pallets del container vigente.
                 attachPalletsListener(teamKey, currentContainerId);
+                // v5.34 — y el listener del total de LP (Z) del container vigente.
+                attachTotalLPListener(teamKey, currentContainerId);
 
                 if (changed) {
                     // Nuevo container → el conteo visible vuelve a cero en todos.
                     teamPalletCount = 0;
                     myTeamPalletCount = 0;
+                    // v5.34 — Z es por container: al cambiar, se desconoce hasta
+                    // que alguien vuelva a ver la lista de LP del nuevo inbound.
+                    teamTotalLP = 0;
+                    lastScreenRemainingLP = -1;
+                    lastScreenRemainingTs = 0L;
                     broadcastFabUpdate();
                 }
             }
@@ -1418,6 +1438,9 @@ public class FirebaseManager {
                 .child("containers").child(sanitizeKey(containerId))
                 .child("pallets");
 
+        // v5.34 — enganchar también el total de LP del inbound (Z).
+        attachTotalLPListener(teamKey, containerId);
+
         teamPalletsListener = new ValueEventListener() {
             @Override
             public void onDataChange(DataSnapshot snapshot) {
@@ -1442,6 +1465,91 @@ public class FirebaseManager {
             }
         };
         teamPalletsRef.addValueEventListener(teamPalletsListener);
+    }
+
+    /**
+     * v5.34 — Escucha el total de LP (Z) del container actual del equipo, en
+     * equipos/{código}/containers/{id}/totalLP. Mantiene vivo teamTotalLP para
+     * que todos los escáneres muestren el mismo "faltan Y de Z".
+     */
+    private void attachTotalLPListener(String teamKey, String containerId) {
+        if (teamKey == null || containerId == null) return;
+        if (teamTotalLPRef != null && teamTotalLPListener != null) {
+            try { teamTotalLPRef.removeEventListener(teamTotalLPListener); }
+            catch (Throwable ignored) { }
+        }
+        teamTotalLPRef = getDatabase()
+                .child("equipos").child(teamKey)
+                .child("containers").child(sanitizeKey(containerId))
+                .child("totalLP");
+        teamTotalLPListener = new ValueEventListener() {
+            @Override
+            public void onDataChange(DataSnapshot snapshot) {
+                int z = 0;
+                try {
+                    Long v = snapshot.getValue(Long.class);
+                    if (v != null) z = v.intValue();
+                } catch (Throwable ignored) { }
+                teamTotalLP = Math.max(0, z);
+                broadcastFabUpdate();
+            }
+            @Override
+            public void onCancelled(DatabaseError error) {
+                Log.e(TAG, "Error\u00A0escuchando\u00A0totalLP:\u00A0" + error.getMessage());
+            }
+        };
+        teamTotalLPRef.addValueEventListener(teamTotalLPListener);
+    }
+
+    /**
+     * v5.34 — Publica el total de LP (Z) visto en la pantalla "LP List: (N/M)"
+     * del WMS para el container actual. Mediante transacción SOLO sube (máximo):
+     * así un escáner que vio 33 fija Z=33 para todo el equipo, y otro que llegó
+     * tarde y solo ve 20 restantes NO lo baja. Z queda fijo aunque la lista de
+     * pantalla baje al ingresar pallets.
+     */
+    public void publishTotalLP(final int total) {
+        if (!isTeamActive() || total <= 0 || currentContainerId == null) return;
+        final String teamKey = sanitizeKey(getTeamCode().trim());
+        DatabaseReference ref = getDatabase()
+                .child("equipos").child(teamKey)
+                .child("containers").child(sanitizeKey(currentContainerId))
+                .child("totalLP");
+        // Evitar escrituras inútiles si ya conocemos un Z >= total.
+        if (teamTotalLP >= total) return;
+        ref.runTransaction(new Transaction.Handler() {
+            @Override
+            public Transaction.Result doTransaction(MutableData data) {
+                Long actual = data.getValue(Long.class);
+                if (actual == null || total > actual.intValue()) {
+                    data.setValue((long) total);
+                }
+                return Transaction.success(data);
+            }
+            @Override
+            public void onComplete(DatabaseError e, boolean c, DataSnapshot s) { }
+        });
+    }
+
+    /** v5.34 — Total de LP (Z) del container actual del equipo, o 0 si se desconoce. */
+    public int getTeamTotalLP() {
+        return Math.max(0, teamTotalLP);
+    }
+
+    /**
+     * v5.34 — Respaldo local: "LP restantes" (M - N) vistos ahora mismo en la
+     * pantalla del WMS por ESTE dispositivo. Lo fija ScreenCaptureService.
+     */
+    public void setLastScreenRemainingLP(int remaining) {
+        lastScreenRemainingLP = remaining;
+        lastScreenRemainingTs = System.currentTimeMillis();
+    }
+
+    /** v5.34 — Restantes de pantalla si son frescos (&lt; 10 min), si no -1. */
+    public int getFreshScreenRemainingLP() {
+        if (lastScreenRemainingLP < 0) return -1;
+        if (System.currentTimeMillis() - lastScreenRemainingTs > 10L * 60L * 1000L) return -1;
+        return lastScreenRemainingLP;
     }
 
     /**
@@ -1613,6 +1721,10 @@ public class FirebaseManager {
         if (teamPalletsRef != null && teamPalletsListener != null) {
             teamPalletsRef.removeEventListener(teamPalletsListener);
         }
+        if (teamTotalLPRef != null && teamTotalLPListener != null) {
+            try { teamTotalLPRef.removeEventListener(teamTotalLPListener); }
+            catch (Throwable ignored) { }
+        }
         if (invRecogidasRef != null && invRecogidasListener != null) {
             try { invRecogidasRef.removeEventListener(invRecogidasListener); }
             catch (Throwable ignored) { }
@@ -1621,6 +1733,11 @@ public class FirebaseManager {
         teamPalletsListener = null;
         teamContenedorRef = null;
         teamPalletsRef = null;
+        teamTotalLPListener = null;
+        teamTotalLPRef = null;
+        teamTotalLP = 0;
+        lastScreenRemainingLP = -1;
+        lastScreenRemainingTs = 0L;
         invRecogidasListener = null;
         invRecogidasRef = null;
         synchronized (recogidasInventario) { recogidasInventario.clear(); }

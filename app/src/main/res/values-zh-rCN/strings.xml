@@ -233,6 +233,8 @@
     <string name="fab_canal">PalletTracker 悬浮</string>
     <string name="fab_canal_desc">保持 PalletTracker 悬浮按钮处于活动状态。</string>
     <string name="fab_registrando">正在登记托盘：%1$d</string>
+    <string name="fab_total_resumen">大家共完成 %1$d · 还差 %2$d / 共 %3$d</string>
+    <string name="fab_total_solo">大家共完成 %1$d</string>
     <string name="fab_activo_titulo">📦 PalletTracker 已启用</string>
     <string name="fab_activo_texto">点击悬浮按钮以复制或切换模式。</string>
     <string name="fab_inventario_titulo">📦 盘点模式</string>

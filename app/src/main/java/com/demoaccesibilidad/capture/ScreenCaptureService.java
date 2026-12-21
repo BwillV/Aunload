@@ -458,6 +458,67 @@ public class ScreenCaptureService extends AccessibilityService {
             // PickTracker (nuevo v5.15, por Muse): detector real de Pick Task,
             // solo en modo Picking (ver método).
             procesarPickTrackerSiAplica(textos);
+            // v5.34 — en modo Inbound, detectar la lista "LP List: (N/M)" para
+            // compartir el total de LP (Z) del container con todo el equipo.
+            procesarTotalLPSiAplica(textos);
+        }
+    }
+
+    // =============================================================
+    //   v5.34 — MODO INBOUND: total de LP del inbound (Z)
+    //   La pantalla "Put Away" del WMS muestra "LP List:" y un contador
+    //   "(N / M)" donde M es el TOTAL de LP del inbound y N los ya agregados.
+    //   Detectamos M y lo publicamos al equipo (máximo) como Z del container;
+    //   además guardamos los restantes de pantalla (M - N) como respaldo local.
+    // =============================================================
+
+    private static final Pattern PAT_LP_COUNTER =
+            Pattern.compile("\\(\\s*(\\d{1,4})\\s*/\\s*(\\d{1,4})\\s*\\)");
+
+    private void procesarTotalLPSiAplica(List<String> textos) {
+        try {
+            if (textos == null || !AppMode.isInbound(this)) return;
+
+            // Confirmar que es la pantalla de lista de LP (evita falsos positivos
+            // de cualquier "(x/y)" en otras pantallas).
+            boolean esListaLP = false;
+            for (String s : textos) {
+                if (s == null) continue;
+                String u = s.toLowerCase(Locale.ROOT);
+                if (u.contains("lp list") || u.contains("scan to add")
+                        || u.contains("put away")) {
+                    esListaLP = true;
+                    break;
+                }
+            }
+            if (!esListaLP) return;
+
+            // Buscar el contador "(N/M)": M = total, N = agregados.
+            int total = -1, agregados = -1;
+            for (String s : textos) {
+                if (s == null) continue;
+                Matcher m = PAT_LP_COUNTER.matcher(s);
+                if (m.find()) {
+                    try {
+                        int n = Integer.parseInt(m.group(1));
+                        int tot = Integer.parseInt(m.group(2));
+                        if (tot > 0 && tot >= n) { agregados = n; total = tot; break; }
+                    } catch (NumberFormatException ignored) { }
+                }
+            }
+            if (total <= 0) return;
+
+            FirebaseManager fm = FirebaseManager.getInstance(this);
+            if (!fm.isTeamActive()) return;
+            // Z del container (solo sube).
+            fm.publishTotalLP(total);
+            // Respaldo local: LP restantes vistos ahora en pantalla (M - N).
+            if (agregados >= 0) {
+                fm.setLastScreenRemainingLP(Math.max(0, total - agregados));
+            }
+        } catch (Throwable t) {
+            PalletTrackerApp.logException(getApplicationContext(),
+                    "procesarTotalLPSiAplica", t);
         }
     }
 
