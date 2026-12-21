@@ -610,6 +610,20 @@ public class FloatingButtonService extends Service {
 
         String displayText = String.valueOf(shown);
 
+        // v5.35 — En modo TOTAL + Inbound con equipo, el badge muestra "X/Z":
+        // X = total de pallets que llevamos entre todos (izquierda), Z = total de
+        // pallets del container del inbound (derecha), p.ej. "24/50". Si Z aún se
+        // desconoce, se deja solo el número X.
+        try {
+            if (fabDisplayMode == MODE_TOTAL && AppMode.isInbound(this)) {
+                FirebaseManager fmZ = FirebaseManager.getInstance(this);
+                if (fmZ.isTeamActive()) {
+                    int z = fmZ.getTeamTotalLP();
+                    if (z > 0) displayText = shown + "/" + z;
+                }
+            }
+        } catch (Throwable ignored) { }
+
         // Actualizar badge SOLO si el valor cambió (evita re-layout innecesario).
         if (fabBadge != null && !displayText.equals(ultimoDisplayText)) {
             ultimoDisplayText = displayText;

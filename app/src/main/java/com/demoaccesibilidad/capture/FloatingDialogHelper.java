@@ -403,6 +403,9 @@ public class FloatingDialogHelper {
         btnSi.setOnClickListener(v -> {
             repo.clearAll();
             FirebaseManager.getInstance(context).clearSession();
+            // v5.35 — al resetear el container, borrar el total de LP (Z) para que
+            // se vuelva a capturar con el primer RN. Se propaga a todo el equipo.
+            FirebaseManager.getInstance(context).clearTotalLP();
             Toast.makeText(context,
                     "🔄\u00A0Reseteado\u00A0a\u00A00", Toast.LENGTH_SHORT).show();
             removerOverlay(wm, root);

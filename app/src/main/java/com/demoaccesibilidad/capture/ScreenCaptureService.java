@@ -465,11 +465,15 @@ public class ScreenCaptureService extends AccessibilityService {
     }
 
     // =============================================================
-    //   v5.34 — MODO INBOUND: total de LP del inbound (Z)
+    //   v5.34/v5.35 — MODO INBOUND: total de LP del inbound (Z)
     //   La pantalla "Put Away" del WMS muestra "LP List:" y un contador
     //   "(N / M)" donde M es el TOTAL de LP del inbound y N los ya agregados.
-    //   Detectamos M y lo publicamos al equipo (máximo) como Z del container;
-    //   además guardamos los restantes de pantalla (M - N) como respaldo local.
+    //   Detectamos M y lo publicamos al equipo como Z del container. Z se fija
+    //   SOLO la primera vez (set-if-absent en FirebaseManager): es el total de la
+    //   carga completa tras poner el RN al iniciar/resetear el container; las
+    //   siguientes veces que se vuelve a poner el RN NO lo cambian. Si no hay
+    //   contador (N/M), de respaldo contamos los LP (ILP) visibles de la lista.
+    //   Además guardamos los restantes de pantalla (M - N) como respaldo local.
     // =============================================================
 
     private static final Pattern PAT_LP_COUNTER =
@@ -506,11 +510,25 @@ public class ScreenCaptureService extends AccessibilityService {
                     } catch (NumberFormatException ignored) { }
                 }
             }
+            // Respaldo: si no hay contador (N/M), contar los LP (ILP) visibles
+            // de la lista y usarlo como total. Menos fiable (solo lo visible),
+            // pero sirve para fijar Z la primera vez si el WMS no muestra (N/M).
+            if (total <= 0) {
+                java.util.HashSet<String> ilps = new java.util.HashSet<>();
+                for (String s : textos) {
+                    if (s == null) continue;
+                    Matcher mp = PAT_PALLET.matcher(s);
+                    while (mp.find()) {
+                        ilps.add(mp.group(1));
+                    }
+                }
+                if (!ilps.isEmpty()) total = ilps.size();
+            }
             if (total <= 0) return;
 
             FirebaseManager fm = FirebaseManager.getInstance(this);
             if (!fm.isTeamActive()) return;
-            // Z del container (solo sube).
+            // Z del container: se fija SOLO la primera vez (set-if-absent).
             fm.publishTotalLP(total);
             // Respaldo local: LP restantes vistos ahora en pantalla (M - N).
             if (agregados >= 0) {

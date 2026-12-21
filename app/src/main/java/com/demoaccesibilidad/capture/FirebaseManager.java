@@ -135,11 +135,13 @@ public class FirebaseManager {
     private int teamPalletCount = 0;
     private int myTeamPalletCount = 0;   // v5.1 — pallets de ESTE dispositivo en el container del equipo
 
-    // v5.34 — TOTAL de LP del inbound (Z). Lo detecta la app al leer la pantalla
-    // "LP List: (N/M)" del WMS en Inbound: M es el total de LP del container. Se
-    // guarda en equipos/{código}/containers/{id}/totalLP y SOLO sube (máximo),
-    // para que todo el equipo vea el mismo Z aunque un solo escáner haya visto la
-    // lista completa y aunque la lista en pantalla vaya bajando al ingresar.
+    // v5.34/v5.35 — TOTAL de LP del inbound (Z). Lo detecta la app al leer la
+    // pantalla "LP List: (N/M)" del WMS en Inbound: M es el total de LP del
+    // container. Se guarda en equipos/{código}/containers/{id}/totalLP y se FIJA
+    // SOLO LA PRIMERA VEZ (set-if-absent): el total de la primera carga tras poner
+    // el RN queda fijo; volver a poner el RN durante el proceso NO lo cambia. Al
+    // resetear el container se borra (clearTotalLP) para re-capturarlo. Todo el
+    // equipo comparte el mismo Z.
     private DatabaseReference teamTotalLPRef;
     private ValueEventListener teamTotalLPListener;
     private int teamTotalLP = 0;         // Z compartido del container actual (0 = desconocido)
@@ -1502,11 +1504,14 @@ public class FirebaseManager {
     }
 
     /**
-     * v5.34 — Publica el total de LP (Z) visto en la pantalla "LP List: (N/M)"
-     * del WMS para el container actual. Mediante transacción SOLO sube (máximo):
-     * así un escáner que vio 33 fija Z=33 para todo el equipo, y otro que llegó
-     * tarde y solo ve 20 restantes NO lo baja. Z queda fijo aunque la lista de
-     * pantalla baje al ingresar pallets.
+     * v5.35 — Publica el total de LP (Z) visto en la pantalla "LP List: (N/M)"
+     * del WMS para el container actual. Mediante transacción se FIJA SOLO SI AÚN
+     * NO EXISTE (set-if-absent): el total de la PRIMERA lectura (cuando el
+     * usuario pone el RN tras iniciar/resetear el container y cargan todas las
+     * pallets) queda fijo para ese container. Las siguientes veces que se vuelve
+     * a poner el RN durante el proceso NO cambian Z (ni suben ni bajan). Para
+     * volver a capturarlo hay que resetear o iniciar un container nuevo
+     * (ver clearTotalLP()). Todo el equipo comparte el mismo Z.
      */
     public void publishTotalLP(final int total) {
         if (!isTeamActive() || total <= 0 || currentContainerId == null) return;
@@ -1515,13 +1520,15 @@ public class FirebaseManager {
                 .child("equipos").child(teamKey)
                 .child("containers").child(sanitizeKey(currentContainerId))
                 .child("totalLP");
-        // Evitar escrituras inútiles si ya conocemos un Z >= total.
-        if (teamTotalLP >= total) return;
+        // Si ya conocemos un Z para este container, NO lo tocamos: se fija una
+        // sola vez (la primera). Evita además escrituras inútiles.
+        if (teamTotalLP > 0) return;
         ref.runTransaction(new Transaction.Handler() {
             @Override
             public Transaction.Result doTransaction(MutableData data) {
                 Long actual = data.getValue(Long.class);
-                if (actual == null || total > actual.intValue()) {
+                // Fijar SOLO si está vacío/0; si ya hay un Z, respetarlo.
+                if (actual == null || actual.intValue() <= 0) {
                     data.setValue((long) total);
                 }
                 return Transaction.success(data);
@@ -1529,6 +1536,32 @@ public class FirebaseManager {
             @Override
             public void onComplete(DatabaseError e, boolean c, DataSnapshot s) { }
         });
+    }
+
+    /**
+     * v5.35 — Borra el total de LP (Z) del container actual del equipo, tanto en
+     * Firebase (equipos/{código}/containers/{id}/totalLP) como en la caché local
+     * en memoria. Se usa al RESETEAR el container, para que Z se vuelva a
+     * capturar con el primer RN de la nueva carga. El borrado se propaga a TODOS
+     * los escáneres del equipo mediante el listener de totalLP. No toca pallets
+     * ni el código de equipo. (Al iniciar un container NUEVO no hace falta: el
+     * nuevo containerId no hereda totalLP y el listener ya pone Z en 0.)
+     */
+    public void clearTotalLP() {
+        // Caché local (en memoria) — no hay Z en SharedPreferences.
+        teamTotalLP = 0;
+        lastScreenRemainingLP = -1;
+        lastScreenRemainingTs = 0L;
+        broadcastFabUpdate();
+        if (!syncEnabled || !firebaseAvailable || !hasTeam()
+                || currentContainerId == null) return;
+        final String teamKey = sanitizeKey(getTeamCode().trim());
+        getDatabase().child("equipos").child(teamKey)
+                .child("containers").child(sanitizeKey(currentContainerId))
+                .child("totalLP")
+                .removeValue()
+                .addOnFailureListener(e ->
+                        Log.e(TAG, "Error\u00A0borrando\u00A0totalLP", e));
     }
 
     /** v5.34 — Total de LP (Z) del container actual del equipo, o 0 si se desconoce. */

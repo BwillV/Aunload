@@ -1127,6 +1127,10 @@ public class MainActivity extends AppCompatActivity
                     containerWasComplete = false;
 
                     FirebaseManager.getInstance(this).clearSession();
+                    // v5.35 — al resetear el container, borrar el total de LP (Z)
+                    // para que se vuelva a capturar con el primer RN de la nueva
+                    // carga. Se propaga a todo el equipo.
+                    FirebaseManager.getInstance(this).clearTotalLP();
 
                     refrescarDatos();
                     Toast.makeText(this,
